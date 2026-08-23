@@ -61,6 +61,18 @@ pay it gladly.
 See `docs/PRD.md` and `docs/ARCHITECTURE.md` for the full product and
 technical rationale, and `docs/research/` for the model/engine evaluation.
 
+## Verifying releases
+
+Official APKs are signed with this certificate (SHA-256):
+
+```
+57:4A:C7:40:27:9A:81:3F:97:85:2F:49:A6:96:E4:46:55:14:41:73:26:3F:65:AB:6F:5F:D6:D8:63:B2:AB:B1
+```
+
+Check a downloaded APK with:
+`apksigner verify --print-certs ORO-vX.Y.Z.apk`
+If the digest differs, the APK is not from us — do not install it.
+
 ## Licenses & attribution
 
 - ORO code: [MIT](LICENSE).
