@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="loading_model">Sprachmodell wird geladen…</string>
+    <string name="transcribing">Transkription läuft…</string>
+    <string name="record">Aufnehmen</string>
+    <string name="stop">Stopp</string>
+    <string name="copy">Kopieren</string>
+    <string name="share">Teilen</string>
+    <string name="clear">Löschen</string>
+    <string name="retry">Erneut versuchen</string>
+    <string name="copied_to_clipboard">In die Zwischenablage kopiert</string>
+    <string name="transcript_placeholder">Tippe auf das Mikrofon und sprich. Deine Worte verlassen dieses Gerät nie.</string>
+    <string name="permission_rationale">ORO braucht Zugriff auf das Mikrofon, um deine Sprache zu transkribieren. Audio wird nur auf diesem Gerät verarbeitet.</string>
+    <string name="error_model">Sprachmodell konnte nicht geladen werden: %1$s</string>
+    <string name="share_chooser_title">Transkript teilen</string>
+</resources>

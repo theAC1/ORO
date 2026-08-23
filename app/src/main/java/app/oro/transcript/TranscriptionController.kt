@@ -1,0 +1,242 @@
+package app.oro.transcript
+
+import android.content.Context
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import app.oro.asr.Language
+import app.oro.asr.SpeechSegmenter
+import app.oro.asr.SpeechToText
+import app.oro.audio.Recorder
+import kotlin.math.min
+import kotlin.math.sqrt
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+sealed interface UiState {
+    data object LoadingModel : UiState
+    data object Ready : UiState
+    data object Recording : UiState
+    data object Finalizing : UiState
+    data class Failed(val message: String) : UiState
+}
+
+sealed interface TranscriptEvent {
+    data object CopiedToClipboard : TranscriptEvent
+}
+
+/**
+ * Owns the record → VAD → transcribe → clipboard pipeline.
+ *
+ * Threading contract: public functions are called from the main thread (UI).
+ * Audio chunks arrive on the recorder thread and are segmented by VAD there;
+ * closed segments flow through an ordered channel into a consumer on the
+ * single-threaded [TranscriptionDeps.asrDispatcher], so transcript order
+ * always matches speech order and native objects are never used concurrently.
+ */
+class TranscriptionController(private val deps: TranscriptionDeps) : ViewModel() {
+
+    private val _state = MutableStateFlow<UiState>(UiState.LoadingModel)
+    val state: StateFlow<UiState> = _state.asStateFlow()
+
+    private val _transcript = MutableStateFlow("")
+    val transcript: StateFlow<String> = _transcript.asStateFlow()
+
+    private val _level = MutableStateFlow(0f)
+    val level: StateFlow<Float> = _level.asStateFlow()
+
+    private val _language = MutableStateFlow(Language.GERMAN)
+    val language: StateFlow<Language> = _language.asStateFlow()
+
+    private val _events = MutableSharedFlow<TranscriptEvent>(extraBufferCapacity = 4)
+    val events: SharedFlow<TranscriptEvent> = _events.asSharedFlow()
+
+    // Released on the ASR thread only, after in-flight work (see onCleared).
+    private var engine: SpeechToText? = null
+    private var segmenter: SpeechSegmenter? = null
+    private var recorder: Recorder? = null
+    private var segmentChannel: Channel<FloatArray>? = null
+    private var consumerJob: Job? = null
+
+    // Outlives viewModelScope so teardown can still dispatch onto the ASR thread.
+    private val releaseScope = CoroutineScope(SupervisorJob())
+
+    init {
+        loadEngine(_language.value)
+    }
+
+    fun setLanguage(language: Language) {
+        if (_language.value == language) return
+        if (_state.value != UiState.Ready) return
+        _language.value = language
+        loadEngine(language)
+    }
+
+    fun retry() {
+        if (_state.value !is UiState.Failed) return
+        loadEngine(_language.value)
+    }
+
+    fun startRecording() {
+        val segmenter = this.segmenter ?: return
+        // CAS so a queued loadEngine (which set LoadingModel synchronously)
+        // or a double tap can never start two pipelines.
+        if (!_state.compareAndSet(UiState.Ready, UiState.Recording)) return
+        segmenter.reset()
+
+        val channel = Channel<FloatArray>(Channel.UNLIMITED)
+        segmentChannel = channel
+        consumerJob = viewModelScope.launch(deps.asrDispatcher) {
+            for (segment in channel) {
+                val text = engine?.transcribe(segment, SAMPLE_RATE).orEmpty()
+                if (text.isNotBlank()) {
+                    _transcript.update { current ->
+                        if (current.isBlank()) text else "$current $text"
+                    }
+                }
+            }
+        }
+
+        recorder = deps.createRecorder(::handleChunk) { message ->
+            // Recorder thread: same atomic gate as stopRecording, so the two
+            // paths can never finalize (and touch the VAD) concurrently.
+            if (beginFinalize()) {
+                viewModelScope.launch(deps.ioDispatcher) {
+                    finishRecording(UiState.Failed(message))
+                }
+            }
+        }
+        recorder?.start()
+    }
+
+    fun stopRecording() {
+        if (!beginFinalize()) return
+        viewModelScope.launch(deps.ioDispatcher) { finishRecording(UiState.Ready) }
+    }
+
+    fun updateTranscript(text: String) {
+        if (_state.value == UiState.Recording || _state.value == UiState.Finalizing) return
+        _transcript.value = text
+    }
+
+    fun clearTranscript() {
+        if (_state.value == UiState.Recording || _state.value == UiState.Finalizing) return
+        _transcript.value = ""
+    }
+
+    fun copyTranscript() {
+        val text = _transcript.value.trim()
+        if (text.isEmpty()) return
+        if (deps.copyToClipboard(text)) {
+            _events.tryEmit(TranscriptEvent.CopiedToClipboard)
+        }
+    }
+
+    override fun onCleared() {
+        recorder?.stop()
+        recorder = null
+        segmentChannel?.close()
+        // viewModelScope is already cancelled; the consumer finishes its
+        // current native call and stops at the next suspension point. The
+        // single-threaded dispatcher runs this release strictly afterwards,
+        // so natives are never freed under an in-flight call.
+        releaseScope.launch(deps.asrDispatcher) {
+            segmenter?.release()
+            segmenter = null
+            engine?.release()
+            engine = null
+            deps.shutdown()
+        }
+    }
+
+    private fun beginFinalize(): Boolean =
+        _state.compareAndSet(UiState.Recording, UiState.Finalizing)
+
+    private fun loadEngine(language: Language) {
+        // Synchronous, so callers on the main thread immediately observe
+        // LoadingModel and cannot start recording against a stale Ready.
+        _state.value = UiState.LoadingModel
+        viewModelScope.launch(deps.asrDispatcher) {
+            try {
+                val newEngine = deps.createEngine(language)
+                engine?.release()
+                engine = newEngine
+                if (segmenter == null) {
+                    segmenter = deps.createSegmenter()
+                }
+                _state.value = UiState.Ready
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (t: Throwable) {
+                // Old engine was NOT released above, so retry() cannot double-release.
+                _state.value = UiState.Failed(t.message ?: t.javaClass.simpleName)
+            }
+        }
+    }
+
+    /** Runs on the recorder thread. */
+    private fun handleChunk(chunk: FloatArray) {
+        _level.value = normalizedRms(chunk)
+        val channel = segmentChannel ?: return
+        val segments = segmenter?.feed(chunk) ?: return
+        segments.forEach { channel.trySend(it) }
+    }
+
+    /**
+     * Sole finalization path; entered only through [beginFinalize], so it can
+     * never run twice for one recording. The recorder is joined before the
+     * VAD flush, keeping all segmenter access sequential.
+     */
+    private suspend fun finishRecording(endState: UiState) {
+        recorder?.stop()
+        recorder = null
+        _level.value = 0f
+
+        val channel = segmentChannel
+        segmenter?.flush().orEmpty().forEach { channel?.trySend(it) }
+        channel?.close()
+        consumerJob?.join()
+        segmentChannel = null
+        consumerJob = null
+
+        val text = _transcript.value.trim()
+        if (text.isNotEmpty() && deps.copyToClipboard(text)) {
+            _events.tryEmit(TranscriptEvent.CopiedToClipboard)
+        }
+        _state.value = endState
+    }
+
+    private fun normalizedRms(chunk: FloatArray): Float {
+        if (chunk.isEmpty()) return 0f
+        var sum = 0.0
+        for (sample in chunk) {
+            sum += sample * sample
+        }
+        val rms = sqrt(sum / chunk.size).toFloat()
+        return min(1f, rms * LEVEL_GAIN)
+    }
+
+    companion object {
+        const val SAMPLE_RATE = 16_000
+
+        // Typical speech RMS sits around 0.05–0.3; scale into a visible 0..1 range.
+        private const val LEVEL_GAIN = 6f
+
+        fun factory(context: Context): ViewModelProvider.Factory = viewModelFactory {
+            initializer { TranscriptionController(TranscriptionDeps.production(context)) }
+        }
+    }
+}

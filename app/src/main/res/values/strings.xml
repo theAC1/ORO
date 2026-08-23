@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">ORO</string>
+    <string name="loading_model">Loading speech model…</string>
+    <string name="transcribing">Transcribing…</string>
+    <string name="record">Record</string>
+    <string name="stop">Stop</string>
+    <string name="copy">Copy</string>
+    <string name="share">Share</string>
+    <string name="clear">Clear</string>
+    <string name="retry">Retry</string>
+    <string name="copied_to_clipboard">Copied to clipboard</string>
+    <string name="transcript_placeholder">Tap the microphone and speak. Your words never leave this device.</string>
+    <string name="permission_rationale">ORO needs microphone access to transcribe your speech. Audio is processed only on this device.</string>
+    <string name="error_model">Speech model failed to load: %1$s</string>
+    <string name="share_chooser_title">Share transcript</string>
+</resources>
