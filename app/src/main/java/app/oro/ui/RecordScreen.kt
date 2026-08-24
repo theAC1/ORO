@@ -5,58 +5,55 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.DeleteOutline
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.LargeFloatingActionButton
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.DisposableEffect
 import androidx.core.content.ContextCompat
 import app.oro.BuildConfig
 import app.oro.R
-import app.oro.asr.Language
 import app.oro.transcript.PipelineStats
 import app.oro.transcript.TranscriptEvent
 import app.oro.transcript.TranscriptionController
 import app.oro.transcript.UiState
-import kotlinx.coroutines.launch
+import app.oro.ui.components.ActionRow
+import app.oro.ui.components.CopiedPill
+import app.oro.ui.components.LanguageSelector
+import app.oro.ui.components.MicButton
+import app.oro.ui.components.StatusLine
+import app.oro.ui.components.TickMeter
+import app.oro.ui.components.TopBar
+import app.oro.ui.components.TranscriptCard
+import app.oro.ui.components.rememberRecordingMotion
+import app.oro.ui.theme.LocalOroColors
+import app.oro.ui.theme.OroFonts
+import app.oro.ui.theme.rememberReducedMotion
+import kotlinx.coroutines.delay
 
+/** The one screen, per docs/design_handoff_oro_screen. */
 @Composable
 fun RecordScreen(controller: TranscriptionController) {
     val state by controller.state.collectAsState()
@@ -65,38 +62,58 @@ fun RecordScreen(controller: TranscriptionController) {
     val language by controller.language.collectAsState()
     val stats by controller.stats.collectAsState()
 
+    val colors = LocalOroColors.current
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val snackbarHostState = remember { SnackbarHostState() }
+    val reducedMotion = rememberReducedMotion()
 
-    val copiedMessage = stringResource(R.string.copied_to_clipboard)
+    val isRecording = state == UiState.Recording
+    val busy = isRecording || state == UiState.Finalizing
+
+    // Copied-pill (also used for the permission rationale).
+    var toast by remember { mutableStateOf<String?>(null) }
+    val copiedAuto = stringResource(R.string.copied_auto)
+    val copiedManual = stringResource(R.string.copied_manual)
     val permissionRationale = stringResource(R.string.permission_rationale)
-
     LaunchedEffect(controller) {
         controller.events.collect { event ->
             when (event) {
-                TranscriptEvent.CopiedToClipboard ->
-                    snackbarHostState.showSnackbar(copiedMessage)
+                is TranscriptEvent.CopiedToClipboard ->
+                    toast = if (event.automatic) copiedAuto else copiedManual
             }
         }
     }
+    LaunchedEffect(toast) {
+        if (toast != null) {
+            delay(2_200)
+            toast = null
+        }
+    }
 
-    val isRecording = state == UiState.Recording
-    val isBusy = isRecording || state == UiState.Finalizing
+    // Recording keeps the screen on (no foreground service needed).
     val view = LocalView.current
     DisposableEffect(isRecording) {
         view.keepScreenOn = isRecording
         onDispose { view.keepScreenOn = false }
     }
 
+    // Elapsed timer for the status line.
+    var elapsed by remember { mutableIntStateOf(0) }
+    LaunchedEffect(isRecording) {
+        if (isRecording) {
+            elapsed = 0
+            while (true) {
+                delay(1_000)
+                elapsed += 1
+            }
+        }
+    }
+
+    val motion by rememberRecordingMotion(level, isRecording)
+
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
-        if (granted) {
-            controller.startRecording()
-        } else {
-            scope.launch { snackbarHostState.showSnackbar(permissionRationale) }
-        }
+        if (granted) controller.startRecording() else toast = permissionRationale
     }
 
     fun onMicTap() {
@@ -110,31 +127,38 @@ fun RecordScreen(controller: TranscriptionController) {
         }
     }
 
-    Scaffold(snackbarHost = { SnackbarHost(snackbarHostState) }) { padding ->
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(colors.bg),
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
-                .padding(16.dp),
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(horizontal = 22.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            Spacer(Modifier.height(12.dp))
+            TopBar()
+            Spacer(Modifier.height(14.dp))
             LanguageSelector(
                 selected = language,
                 enabled = state == UiState.Ready,
                 onSelect = controller::setLanguage,
             )
-
-            OutlinedTextField(
-                value = transcript,
-                onValueChange = controller::updateTranscript,
-                readOnly = isBusy,
-                placeholder = { Text(stringResource(R.string.transcript_placeholder)) },
+            Spacer(Modifier.height(16.dp))
+            TranscriptCard(
+                transcript = transcript,
+                busy = busy,
+                reducedMotion = reducedMotion,
+                onEdit = controller::updateTranscript,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f)
-                    .padding(vertical = 16.dp),
+                    .weight(1f),
             )
-
+            Spacer(Modifier.height(14.dp))
             ActionRow(
                 hasText = transcript.isNotBlank(),
                 onCopy = controller::copyTranscript,
@@ -148,114 +172,38 @@ fun RecordScreen(controller: TranscriptionController) {
                 },
                 onClear = controller::clearTranscript,
             )
-
-            LevelIndicator(level = level, visible = isRecording)
-
-            MicButton(state = state, onTap = ::onMicTap, onRetry = controller::retry)
-
-            StatusLine(state = state)
-
+            Spacer(Modifier.height(14.dp))
+            TickMeter(
+                motion = motion,
+                active = isRecording,
+                reducedMotion = reducedMotion,
+            )
+            MicButton(
+                state = state,
+                motion = motion,
+                reducedMotion = reducedMotion,
+                onTap = ::onMicTap,
+            )
+            StatusLine(
+                state = state,
+                elapsedSec = elapsed,
+                hasText = transcript.isNotBlank(),
+                reducedMotion = reducedMotion,
+                onRetry = controller::retry,
+            )
             if (BuildConfig.DEBUG) {
                 DebugStats(stats)
             }
+            Spacer(Modifier.height(18.dp))
         }
+
+        CopiedPill(
+            text = toast,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 256.dp),
+        )
     }
-}
-
-@Composable
-private fun LanguageSelector(
-    selected: Language,
-    enabled: Boolean,
-    onSelect: (Language) -> Unit,
-) {
-    val languages = Language.entries
-    SingleChoiceSegmentedButtonRow {
-        languages.forEachIndexed { index, item ->
-            SegmentedButton(
-                selected = item == selected,
-                onClick = { onSelect(item) },
-                enabled = enabled,
-                shape = SegmentedButtonDefaults.itemShape(index = index, count = languages.size),
-            ) {
-                Text(item.label)
-            }
-        }
-    }
-}
-
-@Composable
-private fun ActionRow(
-    hasText: Boolean,
-    onCopy: () -> Unit,
-    onShare: () -> Unit,
-    onClear: () -> Unit,
-) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        TextButton(onClick = onCopy, enabled = hasText) {
-            Icon(Icons.Filled.ContentCopy, contentDescription = null)
-            Text(stringResource(R.string.copy), modifier = Modifier.padding(start = 4.dp))
-        }
-        TextButton(onClick = onShare, enabled = hasText) {
-            Icon(Icons.Filled.Share, contentDescription = null)
-            Text(stringResource(R.string.share), modifier = Modifier.padding(start = 4.dp))
-        }
-        TextButton(onClick = onClear, enabled = hasText) {
-            Icon(Icons.Filled.DeleteOutline, contentDescription = null)
-            Text(stringResource(R.string.clear), modifier = Modifier.padding(start = 4.dp))
-        }
-    }
-}
-
-@Composable
-private fun LevelIndicator(level: Float, visible: Boolean) {
-    val animated by animateFloatAsState(targetValue = if (visible) level else 0f, label = "level")
-    LinearProgressIndicator(
-        progress = { animated },
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 12.dp)
-            .height(6.dp),
-    )
-}
-
-@Composable
-private fun MicButton(state: UiState, onTap: () -> Unit, onRetry: () -> Unit) {
-    when (state) {
-        UiState.LoadingModel, UiState.Finalizing -> {
-            CircularProgressIndicator(modifier = Modifier.size(56.dp))
-        }
-
-        is UiState.Failed -> {
-            TextButton(onClick = onRetry) { Text(stringResource(R.string.retry)) }
-        }
-
-        UiState.Ready, UiState.Recording -> {
-            LargeFloatingActionButton(onClick = onTap) {
-                Icon(
-                    imageVector = if (state == UiState.Recording) Icons.Filled.Stop else Icons.Filled.Mic,
-                    contentDescription = stringResource(
-                        if (state == UiState.Recording) R.string.stop else R.string.record,
-                    ),
-                    modifier = Modifier.size(36.dp),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun StatusLine(state: UiState) {
-    val text = when (state) {
-        UiState.LoadingModel -> stringResource(R.string.loading_model)
-        UiState.Finalizing -> stringResource(R.string.transcribing)
-        is UiState.Failed -> stringResource(R.string.error_model, state.message)
-        UiState.Ready, UiState.Recording -> ""
-    }
-    Text(
-        text = text,
-        style = MaterialTheme.typography.bodyMedium,
-        modifier = Modifier.padding(top = 12.dp),
-    )
 }
 
 /** Debug builds only: raw pipeline numbers for issue #6 benchmarking. */
@@ -270,8 +218,9 @@ private fun DebugStats(stats: PipelineStats?) {
     if (parts.isEmpty()) return
     Text(
         text = parts.joinToString("  ·  "),
-        style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.outline,
+        fontFamily = OroFonts.mono,
+        fontSize = 9.sp,
+        color = LocalOroColors.current.faint,
         modifier = Modifier.padding(top = 6.dp),
     )
 }

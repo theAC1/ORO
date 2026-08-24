@@ -35,7 +35,7 @@ sealed interface UiState {
 }
 
 sealed interface TranscriptEvent {
-    data object CopiedToClipboard : TranscriptEvent
+    data class CopiedToClipboard(val automatic: Boolean) : TranscriptEvent
 }
 
 /**
@@ -151,7 +151,7 @@ class TranscriptionController(private val deps: TranscriptionDeps) : ViewModel()
         val text = _transcript.value.trim()
         if (text.isEmpty()) return
         if (deps.copyToClipboard(text)) {
-            _events.tryEmit(TranscriptEvent.CopiedToClipboard)
+            _events.tryEmit(TranscriptEvent.CopiedToClipboard(automatic = false))
         }
     }
 
@@ -231,7 +231,7 @@ class TranscriptionController(private val deps: TranscriptionDeps) : ViewModel()
 
         val text = _transcript.value.trim()
         if (text.isNotEmpty() && deps.copyToClipboard(text)) {
-            _events.tryEmit(TranscriptEvent.CopiedToClipboard)
+            _events.tryEmit(TranscriptEvent.CopiedToClipboard(automatic = true))
         }
         if (stopRequestedAtMs != 0L) {
             val finalizeMs = nowMs() - stopRequestedAtMs

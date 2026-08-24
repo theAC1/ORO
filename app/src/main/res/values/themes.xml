@@ -2,5 +2,6 @@
 <resources>
     <style name="Theme.Oro" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowBackground">#F6F2E8</item>
     </style>
 </resources>

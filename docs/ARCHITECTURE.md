@@ -82,9 +82,10 @@ app/libs/sherpa-onnx-1.13.6.aar
 
 - Clipboard writes set `ClipDescription.EXTRA_IS_SENSITIVE` (Android 13+) so
   OS/OEM clipboard sync (e.g. Phone Link) treats dictation as confidential.
-- `FLAG_SECURE` on the window: no screenshots/recording/Recents thumbnail of
-  transcripts. Deliberate trade-off: users can't screenshot their own text —
-  it is in the clipboard anyway.
+- `FLAG_SECURE`: **removed 2026-08-24 by product decision** — Juan wants users
+  to be able to screenshot their own transcripts; the blocked-screenshot UX
+  outweighed the Recents-thumbnail exposure. Revisit as an opt-in "privacy
+  screen" setting with the settings screen (#5).
 - `scripts/fetch-deps.*` pin SHA-256 for the AAR and all model files.
 - Release signing comes from `ORO_KEYSTORE_*` env vars / `oro.*` Gradle
   properties; the debug-key fallback exists for local testing only and must

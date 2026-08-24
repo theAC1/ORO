@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;1,8..60,400&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#131216}
+a{color:#E6C24C}a:hover{color:#F0D372}
+@keyframes oroBreath{0%,100%{transform:scale(1)}50%{transform:scale(var(--breathS,1.014))}}
+@keyframes oroSpin{to{transform:rotate(360deg)}}
+@keyframes oroCaret{0%,100%{opacity:1}50%{opacity:var(--caretMin,.12)}}
+@keyframes oroRise{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
+@keyframes oroPill{from{opacity:0;transform:translate(-50%,10px)}to{opacity:1;transform:translate(-50%,0)}}
+@keyframes oroDraw{from{stroke-dashoffset:26}to{stroke-dashoffset:0}}
+@keyframes oroDot{0%,100%{opacity:.3}50%{opacity:1}}
+</style>
+</helmet>
+<div style="min-height:100vh;background:#131216;font-family:'IBM Plex Sans',system-ui,sans-serif;padding:44px 48px 64px;box-sizing:border-box;color:#EDE8DB">
+  <div style="display:flex;align-items:baseline;gap:16px;flex-wrap:wrap;max-width:1180px;margin:0 auto 34px">
+    <div style="font-family:'IBM Plex Mono',monospace;font-size:14px;letter-spacing:.34em;color:#E6C24C;font-weight:500">ORO</div>
+    <div style="font-size:13px;color:rgba(237,232,219,.55)">Diktier-App · Ein Screen, alle Zustände · v1.0 „das schöne Gewand“</div>
+    <div style="margin-left:auto;font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:rgba(237,232,219,.4)">Interaktiv: Mic tippen · Zustände unter dem Gerät · Theme in den Tweaks</div>
+  </div>
+  <div style="display:flex;gap:52px;justify-content:center;align-items:flex-start;flex-wrap:wrap;max-width:1180px;margin:0 auto">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:18px">
+      <div ref="{{ phoneWrapRef }}" style="transform-origin:top center">
+      <x-import component-from-global-scope="AndroidDevice" from="./android-frame.jsx" dark="{{ isDark }}" bg="{{ deviceBg }}" hint-size="428px,908px">
+        <div ref="{{ screenRef }}" data-screen-label="ORO Screen" style="height:100%;box-sizing:border-box;position:relative;overflow:hidden;display:flex;flex-direction:column;padding:12px 22px 0;background:var(--bg,#1C1B1F);color:var(--tx,#EDE8DB);font-family:'IBM Plex Sans',system-ui,sans-serif;transition:background .35s">
+          <div style="display:flex;align-items:center;justify-content:space-between;height:26px">
+            <div style="font-family:'IBM Plex Mono',monospace;font-size:13px;letter-spacing:.32em;color:var(--goldTx,#E6C24C);font-weight:500">ORO</div>
+            <div style="display:flex;align-items:center;gap:6px;border:1px solid var(--hair,rgba(235,226,200,.1));border-radius:999px;padding:4px 10px">
+              <span style="width:5px;height:5px;border-radius:50%;background:var(--goldLine,#E6C24C)"></span>
+              <span style="font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.08em;color:var(--dim,rgba(237,232,219,.55))">100 % lokal</span>
+            </div>
+          </div>
+          <div style="position:relative;height:42px;border-radius:21px;background:var(--sur,#232228);margin-top:14px;transition:background .35s;pointer-events:{{ segPE }}">
+            <div style="position:absolute;top:3px;bottom:3px;width:calc(25% - 6px);left:calc({{ segLeftPc }}% + 3px);border-radius:18px;background:var(--gold,#E6C24C);transition:left .28s cubic-bezier(.3,.8,.3,1)"></div>
+            <div style="position:absolute;inset:0;display:grid;grid-template-columns:repeat(4,1fr)">
+              <sc-for list="{{ langs }}" as="lg" hint-placeholder-count="4">
+                <div onClick="{{ lg.pick }}" style="display:flex;align-items:center;justify-content:center;cursor:pointer;font-family:'IBM Plex Mono',monospace;font-size:12px;letter-spacing:.1em;font-weight:{{ lg.fw }};color:{{ lg.col }};transition:color .25s">{{ lg.code }}</div>
+              </sc-for>
+            </div>
+          </div>
+          <div style="flex:1;min-height:0;margin-top:16px;background:var(--sur,#232228);border:1px solid {{ cardBorder }};border-radius:26px;padding:22px 24px 30px;position:relative;display:flex;flex-direction:column;transition:background .35s,border-color .4s">
+            <div style="flex:1;min-height:0;overflow:auto;font-family:'Source Serif 4',Georgia,serif;font-size:20px;line-height:1.62;color:var(--tx,#EDE8DB)">
+              <sc-if value="{{ isEmpty }}" hint-placeholder-val="{{ true }}">
+                <div style="padding-top:4px">
+                  <div style="font-size:22px;line-height:1.5;color:var(--dim,rgba(237,232,219,.55));text-wrap:pretty">Deine Worte verlassen dieses Gerät <span style="border-bottom:2px solid var(--goldSoft,rgba(230,194,76,.35))">nie.</span></div>
+                  <div style="font-family:'IBM Plex Mono',monospace;font-size:9.5px;letter-spacing:.24em;color:var(--faint,rgba(237,232,219,.32));margin-top:16px">OFFLINE · KEIN KONTO · KEINE CLOUD</div>
+                </div>
+              </sc-if>
+              <sc-for list="{{ segs }}" as="s" hint-placeholder-count="0">
+                <span style="animation:oroRise .34s cubic-bezier(.22,.8,.3,1) both">{{ s }} </span>
+              </sc-for>
+              <sc-if value="{{ caretOn }}" hint-placeholder-val="{{ false }}">
+                <span style="display:inline-block;width:3px;height:20px;border-radius:2px;background:var(--goldLine,#E6C24C);vertical-align:-3px;animation:oroCaret 1.1s ease-in-out infinite"></span>
+              </sc-if>
+            </div>
+            <sc-if value="{{ hasText }}" hint-placeholder-val="{{ false }}">
+              <div style="position:absolute;right:18px;bottom:11px;font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--faint,rgba(237,232,219,.32))">{{ wordCount }} Wörter</div>
+            </sc-if>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:14px;opacity:{{ actOp }};pointer-events:{{ actPE }};transition:opacity .35s">
+            <div onClick="{{ copyClick }}" style="height:46px;border:1px solid var(--hair,rgba(235,226,200,.1));border-radius:14px;display:flex;align-items:center;justify-content:center;gap:7px;cursor:pointer;font-size:13px;font-weight:500;color:var(--tx,#EDE8DB);transition:background .2s,transform .1s" style-hover="background:var(--sur,#232228)" style-active="transform:scale(.97)">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" style="color:var(--goldTx,#E6C24C)"><rect x="9" y="9" width="11" height="12" rx="2.5"></rect><path d="M6 15V5.5A2.5 2.5 0 0 1 8.5 3H15"></path></svg>
+              <span>Kopieren</span>
+            </div>
+            <div onClick="{{ shareClick }}" style="height:46px;border:1px solid var(--hair,rgba(235,226,200,.1));border-radius:14px;display:flex;align-items:center;justify-content:center;gap:7px;cursor:pointer;font-size:13px;font-weight:500;color:var(--tx,#EDE8DB);transition:background .2s,transform .1s" style-hover="background:var(--sur,#232228)" style-active="transform:scale(.97)">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" style="color:var(--goldTx,#E6C24C)"><circle cx="6" cy="12" r="2.4"></circle><circle cx="17" cy="5.5" r="2.4"></circle><circle cx="17" cy="18.5" r="2.4"></circle><path d="M8.2 10.9l6.6-4M8.2 13.1l6.6 4"></path></svg>
+              <span>Teilen</span>
+            </div>
+            <div onClick="{{ clearClick }}" style="height:46px;border:1px solid var(--hair,rgba(235,226,200,.1));border-radius:14px;display:flex;align-items:center;justify-content:center;gap:7px;cursor:pointer;font-size:13px;font-weight:500;color:var(--dim,rgba(237,232,219,.55));transition:background .2s,transform .1s" style-hover="background:var(--sur,#232228)" style-active="transform:scale(.97)">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+              <span>Leeren</span>
+            </div>
+          </div>
+          <div style="height:30px;margin-top:14px;display:flex;align-items:center;justify-content:center;gap:5px">
+            <sc-for list="{{ ticks }}" as="tk" hint-placeholder-count="29">
+              <div ref="{{ tk.ref }}" style="width:2px;height:3px;border-radius:1px;background:var(--tickIdle,rgba(237,232,219,.16));transition:background .3s"></div>
+            </sc-for>
+          </div>
+          <div style="position:relative;height:118px;display:flex;align-items:center;justify-content:center;margin-top:2px;flex:none">
+            <div ref="{{ haloARef }}" style="position:absolute;width:92px;height:92px;border-radius:50%;border:1.5px solid var(--goldLine,#E6C24C);opacity:0;pointer-events:none;will-change:transform,opacity"></div>
+            <div ref="{{ haloBRef }}" style="position:absolute;width:92px;height:92px;border-radius:50%;border:1px solid var(--goldLine,#E6C24C);opacity:0;pointer-events:none;will-change:transform,opacity"></div>
+            <sc-if value="{{ isLoading }}" hint-placeholder-val="{{ false }}">
+              <div style="width:92px;height:92px;border-radius:50%;border:2px solid var(--hair,rgba(235,226,200,.1));position:relative;display:flex;align-items:center;justify-content:center">
+                <div style="position:absolute;inset:-2px;border-radius:50%;border:2px solid transparent;border-top-color:var(--goldLine,#E6C24C);animation:oroSpin 1.1s linear infinite"></div>
+                <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" style="color:var(--faint,rgba(237,232,219,.32))"><rect x="9" y="2.5" width="6" height="11" rx="3" fill="currentColor" stroke="none"></rect><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.2"></path></svg>
+              </div>
+            </sc-if>
+            <sc-if value="{{ notLoading }}" hint-placeholder-val="{{ true }}">
+              <div style="animation:oroBreath 4.6s ease-in-out infinite">
+                <div ref="{{ btnRef }}" onClick="{{ micClick }}" style="width:92px;height:92px;border-radius:50%;background:var(--gold,#E6C24C);position:relative;cursor:pointer;box-shadow:0 12px 30px rgba(230,194,76,.22);transition:transform .16s cubic-bezier(.3,.8,.4,1)" style-active="transform:scale(.93)">
+                  <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" style="color:var(--ink,#241D0B);position:absolute;left:50%;top:50%;opacity:{{ micOp }};transform:translate(-50%,-50%) scale({{ micSc }});transition:opacity .22s,transform .22s"><rect x="9" y="2.5" width="6" height="11" rx="3" fill="currentColor" stroke="none"></rect><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.2"></path></svg>
+                  <div style="width:26px;height:26px;border-radius:8px;background:var(--ink,#241D0B);position:absolute;left:50%;top:50%;opacity:{{ stopOp }};transform:translate(-50%,-50%) scale({{ stopSc }});transition:opacity .22s,transform .22s"></div>
+                </div>
+              </div>
+            </sc-if>
+          </div>
+          <div style="height:20px;margin:2px 0 18px;display:flex;align-items:center;justify-content:center;gap:7px">
+            <span style="width:5px;height:5px;border-radius:50%;background:{{ dotColor }};animation:{{ dotAnim }}"></span>
+            <span style="font-family:'IBM Plex Mono',monospace;font-size:11.5px;letter-spacing:.02em;color:{{ statusColor }};transition:color .3s">{{ statusText }}</span>
+            <sc-if value="{{ isError }}" hint-placeholder-val="{{ false }}">
+              <span onClick="{{ retryClick }}" style="font-family:'IBM Plex Mono',monospace;font-size:11.5px;color:var(--goldTx,#E6C24C);cursor:pointer;border-bottom:1px dotted var(--goldTx,#E6C24C);margin-left:4px">Erneut versuchen</span>
+            </sc-if>
+          </div>
+          <sc-if value="{{ pillOn }}" hint-placeholder-val="{{ false }}">
+            <div style="position:absolute;left:50%;bottom:256px;transform:translate(-50%,0);animation:oroPill .3s cubic-bezier(.2,.9,.3,1.15) both;display:flex;align-items:center;gap:8px;background:var(--sur2,#2A2930);border:1px solid var(--hair,rgba(235,226,200,.1));border-radius:999px;padding:10px 16px;box-shadow:0 10px 28px rgba(0,0,0,.3);z-index:5">
+              <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--goldTx,#E6C24C)"><path d="M2.5 8.5l3.8 3.6L13.5 4" stroke-dasharray="26" style="animation:oroDraw .45s .05s cubic-bezier(.3,.7,.3,1) both"></path></svg>
+              <span style="font-size:12.5px;font-weight:500;color:var(--tx,#EDE8DB)">{{ pillText }}</span>
+            </div>
+          </sc-if>
+        </div>
+      </x-import>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:center;max-width:430px">
+        <span style="font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.22em;color:rgba(237,232,219,.35);margin-right:4px">ZUSTAND</span>
+        <sc-for list="{{ chips }}" as="ch" hint-placeholder-count="6">
+          <div onClick="{{ ch.go }}" style="padding:6px 13px;border-radius:999px;border:1px solid {{ ch.bd }};color:{{ ch.col }};font-family:'IBM Plex Mono',monospace;font-size:11px;cursor:pointer;transition:all .2s" style-hover="border-color:rgba(230,194,76,.5)">{{ ch.label }}</div>
+        </sc-for>
+      </div>
+    </div>
+    <sc-if value="{{ showSpecs }}" hint-placeholder-val="{{ true }}">
+    <div data-screen-label="Spezifikation" style="width:342px;background:#1A191E;border:1px solid rgba(255,255,255,.07);border-radius:20px;padding:26px 26px 28px;display:flex;flex-direction:column;gap:26px;flex:none">
+      <div>
+        <div style="font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.26em;color:rgba(237,232,219,.4);margin-bottom:14px">FARBEN</div>
+        <div style="display:flex;gap:8px;margin-bottom:6px">
+          <div style="flex:1"><div style="height:38px;border-radius:9px;background:#1C1B1F;border:1px solid rgba(255,255,255,.1)"></div><div style="font-family:'IBM Plex Mono',monospace;font-size:8.5px;color:rgba(237,232,219,.4);margin-top:5px">#1C1B1F</div></div>
+          <div style="flex:1"><div style="height:38px;border-radius:9px;background:#232228;border:1px solid rgba(255,255,255,.1)"></div><div style="font-family:'IBM Plex Mono',monospace;font-size:8.5px;color:rgba(237,232,219,.4);margin-top:5px">#232228</div></div>
+          <div style="flex:1"><div style="height:38px;border-radius:9px;background:#EDE8DB"></div><div style="font-family:'IBM Plex Mono',monospace;font-size:8.5px;color:rgba(237,232,219,.4);margin-top:5px">#EDE8DB</div></div>
+          <div style="flex:1"><div style="height:38px;border-radius:9px;background:#E6C24C"></div><div style="font-family:'IBM Plex Mono',monospace;font-size:8.5px;color:rgba(237,232,219,.4);margin-top:5px">#E6C24C</div></div>
+          <div style="flex:1"><div style="height:38px;border-radius:9px;background:#E08A73"></div><div style="font-family:'IBM Plex Mono',monospace;font-size:8.5px;color:rgba(237,232,219,.4);margin-top:5px">#E08A73</div></div>
+        </div>
+        <div style="font-family:'IBM Plex Mono',monospace;font-size:9px;color:rgba(237,232,219,.3);margin-bottom:12px">Dunkel (Standard)</div>
+        <div style="display:flex;gap:8px;margin-bottom:6px">
+          <div style="flex:1"><div style="height:38px;border-radius:9px;background:#F6F2E8"></div><div style="font-family:'IBM Plex Mono',monospace;font-size:8.5px;color:rgba(237,232,219,.4);margin-top:5px">#F6F2E8</div></div>
+          <div style="flex:1"><div style="height:38px;border-radius:9px;background:#FDFBF4"></div><div style="font-family:'IBM Plex Mono',monospace;font-size:8.5px;color:rgba(237,232,219,.4);margin-top:5px">#FDFBF4</div></div>
+          <div style="flex:1"><div style="height:38px;border-radius:9px;background:#1F1D18"></div><div style="font-family:'IBM Plex Mono',monospace;font-size:8.5px;color:rgba(237,232,219,.4);margin-top:5px">#1F1D18</div></div>
+          <div style="flex:1"><div style="height:38px;border-radius:9px;background:#8F7215"></div><div style="font-family:'IBM Plex Mono',monospace;font-size:8.5px;color:rgba(237,232,219,.4);margin-top:5px">#8F7215</div></div>
+          <div style="flex:1"><div style="height:38px;border-radius:9px;background:#B4543C"></div><div style="font-family:'IBM Plex Mono',monospace;font-size:8.5px;color:rgba(237,232,219,.4);margin-top:5px">#B4543C</div></div>
+        </div>
+        <div style="font-family:'IBM Plex Mono',monospace;font-size:9px;color:rgba(237,232,219,.3)">Hell · Gold abgedunkelt für Kontrast auf Papierweiß</div>
+      </div>
+      <div>
+        <div style="font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.26em;color:rgba(237,232,219,.4);margin-bottom:14px">TYPOGRAFIE</div>
+        <div style="font-family:'Source Serif 4',Georgia,serif;font-size:21px;color:#EDE8DB;line-height:1.3">Source Serif 4</div>
+        <div style="font-family:'IBM Plex Mono',monospace;font-size:9.5px;color:rgba(237,232,219,.4);margin:3px 0 14px">Transkript — die Worte sind das Gold</div>
+        <div style="font-size:15.5px;font-weight:500;color:#EDE8DB">IBM Plex Sans</div>
+        <div style="font-family:'IBM Plex Mono',monospace;font-size:9.5px;color:rgba(237,232,219,.4);margin:3px 0 14px">Interface — Buttons, Labels</div>
+        <div style="font-family:'IBM Plex Mono',monospace;font-size:13px;color:#EDE8DB">IBM Plex Mono</div>
+        <div style="font-family:'IBM Plex Mono',monospace;font-size:9.5px;color:rgba(237,232,219,.4);margin-top:3px">Status, Meta, Wortmarke — Präzisionsinstrument</div>
+      </div>
+      <div>
+        <div style="font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.26em;color:rgba(237,232,219,.4);margin-bottom:14px">APP-ICON</div>
+        <div style="display:flex;align-items:center;gap:14px">
+          <div style="width:62px;height:62px;border-radius:50%;background:#1C1B1F;border:1px solid rgba(255,255,255,.14);display:flex;align-items:center;justify-content:center">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#E6C24C" stroke-width="1.8"><rect x="9" y="2.5" width="6" height="11" rx="3" fill="#E6C24C" stroke="none"></rect><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.2"></path></svg>
+          </div>
+          <div style="width:62px;height:62px;border-radius:17px;background:#1C1B1F;border:1px solid rgba(255,255,255,.14);display:flex;align-items:center;justify-content:center">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#E6C24C" stroke-width="1.8"><rect x="9" y="2.5" width="6" height="11" rx="3" fill="#E6C24C" stroke="none"></rect><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.2"></path></svg>
+          </div>
+          <div style="font-family:'IBM Plex Mono',monospace;font-size:9.5px;color:rgba(237,232,219,.4);line-height:1.7;flex:1">Adaptive Icon<br>Safe-Zone 66 dp<br>Glyphe: 42 %</div>
+        </div>
+      </div>
+      <div>
+        <div style="font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.26em;color:rgba(237,232,219,.4);margin-bottom:14px">MOTION</div>
+        <div style="display:flex;flex-direction:column;gap:9px;font-size:12px;color:rgba(237,232,219,.65);line-height:1.45">
+          <div style="display:flex;gap:10px"><span style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:#E6C24C;padding-top:2px">01</span><span>Tipp: Mic ⇆ Stop morpht in 220 ms, Button federt (Scale .93)</span></div>
+          <div style="display:flex;gap:10px"><span style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:#E6C24C;padding-top:2px">02</span><span>Aufnahme: Halo-Ringe + 29 Ticks folgen dem RMS-Pegel (0–1), geglättet — lebendig, nie hektisch</span></div>
+          <div style="display:flex;gap:10px"><span style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:#E6C24C;padding-top:2px">03</span><span>Segmente steigen sanft ein (Fade + 7 px Rise, 340 ms), Gold-Caret atmet solange gearbeitet wird</span></div>
+          <div style="display:flex;gap:10px"><span style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:#E6C24C;padding-top:2px">04</span><span>Kopiert: Pill mit Check-Draw (450 ms) — die stille Belohnung</span></div>
+        </div>
+      </div>
+    </div>
+    </sc-if>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{
+  &quot;theme&quot;: {&quot;editor&quot;: &quot;enum&quot;, &quot;options&quot;: [&quot;dark&quot;, &quot;light&quot;], &quot;default&quot;: &quot;dark&quot;, &quot;tsType&quot;: &quot;string&quot;, &quot;section&quot;: &quot;Darstellung&quot;},
+  &quot;reducedMotion&quot;: {&quot;editor&quot;: &quot;boolean&quot;, &quot;default&quot;: false, &quot;tsType&quot;: &quot;boolean&quot;, &quot;section&quot;: &quot;Darstellung&quot;},
+  &quot;showSpecs&quot;: {&quot;editor&quot;: &quot;boolean&quot;, &quot;default&quot;: true, &quot;tsType&quot;: &quot;boolean&quot;, &quot;section&quot;: &quot;Ansicht&quot;}
+}">
+class Component extends DCLogic {
+  state = { phase: 'boot', lang: 'DE', segs: [], recSec: 0, pill: null };
+  _samples = {
+    DE: ['Erinnerung für morgen:', 'den Mietvertrag scannen,', 'Anna wegen Donnerstag schreiben', 'und beim Bäcker', 'das Sauerteigbrot vorbestellen.'],
+    EN: ['Reminder for tomorrow:', 'scan the lease,', 'text Anna about Thursday', 'and pre-order the sourdough', 'from the bakery.'],
+    FR: ['Rappel pour demain :', 'scanner le bail,', 'écrire à Anna pour jeudi', 'et commander le pain', 'au levain à la boulangerie.'],
+    ES: ['Recordatorio para mañana:', 'escanear el contrato,', 'escribir a Anna por el jueves', 'y encargar el pan', 'de masa madre en la panadería.']
+  };
+  _tickItems = Array.from({ length: 29 }, (_, i) => ({ ref: (el) => { this._ticks || (this._ticks = []); if (el) this._ticks[i] = el; } }));
+
+  componentDidMount() {
+    this._rms = 0; this._rms2 = 0; this._ticksGold = false;
+    this._go('loading');
+    this._raf = requestAnimationFrame(this._frame);
+    this._onResize = () => {
+      const w = this._phoneWrap; if (!w) return;
+      const pw = Math.min(window.innerWidth - 48, 430);
+      const s = Math.min(1, pw / 430);
+      w.style.transform = 'scale(' + s + ')';
+      w.style.height = Math.round(910 * s) + 'px';
+      w.style.width = Math.round(430 * s) + 'px';
+    };
+    window.addEventListener('resize', this._onResize);
+    this._onResize();
+  }
+  componentWillUnmount() {
+    cancelAnimationFrame(this._raf);
+    this._clearTimers(); clearTimeout(this._pillT);
+    window.removeEventListener('resize', this._onResize);
+  }
+  componentDidUpdate() { this._applyTheme(); }
+
+  _applyTheme() {
+    const el = this._screen; if (!el) return;
+    const light = (this.props.theme ?? 'dark') === 'light';
+    const M = light ? {
+      bg: '#F6F2E8', sur: '#FDFBF4', sur2: '#FFFFFF', hair: 'rgba(28,27,31,.12)',
+      tx: '#1F1D18', dim: 'rgba(31,29,24,.58)', faint: 'rgba(31,29,24,.36)',
+      gold: '#E6C24C', goldTx: '#8F7215', goldLine: '#C09A26', goldSoft: 'rgba(178,141,32,.4)',
+      ink: '#241D0B', err: '#B4543C', tickIdle: 'rgba(31,29,24,.18)'
+    } : {
+      bg: '#1C1B1F', sur: '#232228', sur2: '#2B2A31', hair: 'rgba(235,226,200,.1)',
+      tx: '#EDE8DB', dim: 'rgba(237,232,219,.55)', faint: 'rgba(237,232,219,.32)',
+      gold: '#E6C24C', goldTx: '#E6C24C', goldLine: '#E6C24C', goldSoft: 'rgba(230,194,76,.35)',
+      ink: '#241D0B', err: '#E08A73', tickIdle: 'rgba(237,232,219,.16)'
+    };
+    for (const k in M) el.style.setProperty('--' + k, M[k]);
+    const rm = !!this.props.reducedMotion;
+    el.style.setProperty('--breathS', rm ? '1' : '1.014');
+    el.style.setProperty('--caretMin', rm ? '.85' : '.12');
+  }
+
+  _clearTimers() { clearTimeout(this._t1); clearTimeout(this._segT); clearInterval(this._recI); }
+
+  _go(p, opts = {}) {
+    this._clearTimers();
+    const S = { phase: p };
+    if (p === 'loading') { S.segs = []; S.recSec = 0; this._t1 = setTimeout(() => this._go('ready'), 2300); }
+    if (p === 'ready' && opts.clear) { S.segs = []; S.recSec = 0; }
+    if (p === 'recording') {
+      S.segs = opts.pre || []; S.recSec = opts.sec || 0;
+      this._segIdx = S.segs.length;
+      this._scheduleSeg();
+      this._recI = setInterval(() => this.setState(s => ({ recSec: s.recSec + 1 })), 1000);
+    }
+    if (p === 'finalizing') { if (opts.pre) S.segs = opts.pre; this._t1 = setTimeout(() => this._go('done'), 1600); }
+    if (p === 'done') {
+      S.segs = this._sample(); S.recSec = 0;
+      this._t1 = setTimeout(() => this._copy(true), 380);
+    }
+    if (p === 'error') { S.segs = []; S.recSec = 0; }
+    this.setState(S);
+  }
+  _sample() { return this._samples[this.state.lang]; }
+  _scheduleSeg() {
+    this._segT = setTimeout(() => {
+      if (this.state.phase !== 'recording') return;
+      const smp = this._sample();
+      if (this._segIdx < smp.length) {
+        const seg = smp[this._segIdx]; this._segIdx++;
+        this.setState(s => ({ segs: [...s.segs, seg] }));
+        this._scheduleSeg();
+      }
+    }, 780 + Math.random() * 620);
+  }
+  _copy(auto) {
+    const t = this.state.segs.join(' ');
+    try { navigator.clipboard && navigator.clipboard.writeText(t).catch(() => {}); } catch (e) {}
+    this._pillShow(auto ? 'Automatisch kopiert' : 'In der Zwischenablage');
+  }
+  _pillShow(text) {
+    clearTimeout(this._pillT);
+    this.setState({ pill: { text } });
+    this._pillT = setTimeout(() => this.setState({ pill: null }), 2200);
+  }
+
+  _frame = (ts) => {
+    this._raf = requestAnimationFrame(this._frame);
+    const t = ts / 1000;
+    const rec = this.state.phase === 'recording';
+    const rm = !!this.props.reducedMotion;
+    let target = 0;
+    if (rec) {
+      const talk = Math.max(0, Math.sin(t * 2.2) + .6 * Math.sin(t * 3.9 + 1.2) + .3 * Math.sin(t * 7.3 + .5)) / 1.9;
+      const breath = .55 + .45 * Math.sin(t * .6 + 2);
+      target = Math.min(1, Math.max(0, .1 + .85 * talk * breath + (Math.random() - .5) * .07));
+    }
+    this._rms += (target - this._rms) * .22;
+    this._rms2 += (this._rms - this._rms2) * .07;
+    const r = this._rms, r2 = this._rms2;
+    const active = rec || r > .015;
+    const a = this._haloA, b = this._haloB;
+    if (a && b) {
+      if (rm) {
+        a.style.transform = 'scale(1.12)'; a.style.opacity = rec ? '.22' : '0';
+        b.style.transform = 'scale(1.3)'; b.style.opacity = rec ? '.1' : '0';
+      } else {
+        a.style.transform = 'scale(' + (1 + r * .42) + ')';
+        a.style.opacity = active ? (.1 + r * .38).toFixed(3) : '0';
+        b.style.transform = 'scale(' + (1.1 + r2 * .85) + ')';
+        b.style.opacity = active ? (.05 + r2 * .22).toFixed(3) : '0';
+      }
+    }
+    const btn = this._btn;
+    if (btn) btn.style.boxShadow = '0 12px ' + Math.round(30 + r * 26) + 'px rgba(230,194,76,' + (.22 + r * .3).toFixed(3) + ')';
+    const ticks = this._ticks;
+    if (ticks && ticks.length) {
+      if (active !== this._ticksGold) {
+        this._ticksGold = active;
+        const bg = active ? 'var(--goldLine, #E6C24C)' : 'var(--tickIdle, rgba(237,232,219,.16))';
+        for (const el of ticks) if (el) el.style.background = bg;
+      }
+      const c = 14;
+      for (let i = 0; i < ticks.length; i++) {
+        const el = ticks[i]; if (!el) continue;
+        let h = 3;
+        if (active) {
+          const fall = .35 + .65 * Math.cos(Math.min(1, Math.abs(i - c) / c) * Math.PI * .5);
+          const sh = rm ? .8 : (.3 + .7 * Math.pow(.5 + .5 * Math.sin(t * 5.4 + i * .9), 1.6));
+          h = 3 + 23 * Math.min(1, r * sh * fall * 1.5);
+        }
+        el.style.height = h.toFixed(1) + 'px';
+      }
+    }
+  };
+
+  renderVals() {
+    const { phase, lang, segs, recSec, pill } = this.state;
+    const langIdx = ['DE', 'EN', 'FR', 'ES'].indexOf(lang);
+    const hasText = segs.length > 0;
+    const caretOn = phase === 'recording' || phase === 'finalizing';
+    const actionsOn = hasText && phase === 'done';
+    const fmt = (n) => Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0');
+    const SM = {
+      boot: ['', 'var(--faint)', 'var(--faint)', false],
+      loading: ['Modell wird geladen …', 'var(--goldTx)', 'var(--goldLine)', true],
+      ready: ['Bereit · Alles bleibt auf diesem Gerät', 'var(--dim)', 'var(--dim)', false],
+      recording: ['Aufnahme · ' + fmt(recSec), 'var(--goldTx)', 'var(--goldLine)', true],
+      finalizing: ['Transkription läuft …', 'var(--goldTx)', 'var(--goldLine)', true],
+      done: ['Fertig · Text in der Zwischenablage', 'var(--dim)', 'var(--goldLine)', false],
+      error: ['Mikrofon nicht verfügbar.', 'var(--err)', 'var(--err)', false]
+    };
+    const st = SM[phase] || SM.ready;
+    const smp = this._samples[lang];
+    const chipDefs = [['loading', 'Laden'], ['ready', 'Bereit'], ['recording', 'Aufnahme'], ['finalizing', 'Finale'], ['done', 'Fertig'], ['error', 'Fehler']];
+    return {
+      isDark: (this.props.theme ?? 'dark') !== 'light',
+      deviceBg: (this.props.theme ?? 'dark') === 'light' ? '#F6F2E8' : '#1C1B1F',
+      showSpecs: this.props.showSpecs ?? true,
+      screenRef: (el) => { this._screen = el; if (el) this._applyTheme(); },
+      phoneWrapRef: (el) => { this._phoneWrap = el; },
+      haloARef: (el) => { this._haloA = el; },
+      haloBRef: (el) => { this._haloB = el; },
+      btnRef: (el) => { this._btn = el; },
+      ticks: this._tickItems,
+      langs: ['DE', 'EN', 'FR', 'ES'].map((code) => ({
+        code,
+        fw: code === lang ? 600 : 500,
+        col: code === lang ? 'var(--ink, #241D0B)' : 'var(--dim, rgba(237,232,219,.55))',
+        pick: () => { if (this.state.phase !== 'recording' && this.state.phase !== 'finalizing') this.setState({ lang: code }); }
+      })),
+      segLeftPc: langIdx * 25,
+      segPE: (phase === 'recording' || phase === 'finalizing') ? 'none' : 'auto',
+      segs, hasText, caretOn,
+      isEmpty: !hasText && !caretOn,
+      wordCount: segs.join(' ').split(/\s+/).filter(Boolean).length,
+      cardBorder: phase === 'recording' ? 'var(--goldSoft, rgba(230,194,76,.35))' : 'var(--hair, rgba(235,226,200,.1))',
+      actOp: actionsOn ? 1 : .35,
+      actPE: actionsOn ? 'auto' : 'none',
+      copyClick: () => this._copy(false),
+      shareClick: () => this._pillShow('Share-Sheet öffnet sich'),
+      clearClick: () => this._go('ready', { clear: true }),
+      isLoading: phase === 'loading',
+      notLoading: phase !== 'loading',
+      isError: phase === 'error',
+      retryClick: () => this._go('loading'),
+      micClick: () => {
+        const p = this.state.phase;
+        if (p === 'ready' || p === 'done') this._go('recording', { pre: [], sec: 0 });
+        else if (p === 'recording') this._go('finalizing');
+      },
+      micOp: phase === 'recording' ? 0 : 1,
+      micSc: phase === 'recording' ? .5 : 1,
+      stopOp: phase === 'recording' ? 1 : 0,
+      stopSc: phase === 'recording' ? 1 : .5,
+      statusText: st[0], statusColor: st[1], dotColor: st[2],
+      dotAnim: st[3] && !this.props.reducedMotion ? 'oroDot 1.6s ease-in-out infinite' : 'none',
+      pillOn: !!pill,
+      pillText: pill ? pill.text : '',
+      chips: chipDefs.map(([id, label]) => ({
+        label,
+        bd: phase === id ? 'rgba(230,194,76,.65)' : 'rgba(255,255,255,.13)',
+        col: phase === id ? '#E6C24C' : 'rgba(237,232,219,.6)',
+        go: () => {
+          if (id === 'recording') this._go('recording', { pre: smp.slice(0, 3), sec: 4 });
+          else if (id === 'finalizing') this._go('finalizing', { pre: smp.slice(0, 4) });
+          else if (id === 'ready') this._go('ready', { clear: true });
+          else this._go(id);
+        }
+      }))
+    };
+  }
+}
+</script>
+</body>
+</html>
