@@ -77,7 +77,7 @@ class TranscriptionControllerTest {
 
     private class Harness(
         dispatcher: TestDispatcher,
-        val engineFactory: (Language) -> SpeechToText,
+        val engineFactory: (Language, Int) -> SpeechToText,
     ) {
         val segmenter = FakeSegmenter()
         val copies = mutableListOf<String>()
@@ -107,7 +107,7 @@ class TranscriptionControllerTest {
 
     @Test
     fun initialLoad_reachesReady() = runTest(dispatcher) {
-        val harness = Harness(dispatcher) { FakeEngine("e1") }
+        val harness = Harness(dispatcher) { _, _ -> FakeEngine("e1") }
         assertEquals(UiState.LoadingModel, harness.controller.state.value)
         testScheduler.advanceUntilIdle()
         assertEquals(UiState.Ready, harness.controller.state.value)
@@ -115,7 +115,7 @@ class TranscriptionControllerTest {
 
     @Test
     fun record_appendsSegmentsInOrder_andAutoCopiesOnceOnStop() = runTest(dispatcher) {
-        val harness = Harness(dispatcher) { FakeEngine("e1") }
+        val harness = Harness(dispatcher) { _, _ -> FakeEngine("e1") }
         testScheduler.advanceUntilIdle()
 
         harness.controller.startRecording()
@@ -137,7 +137,7 @@ class TranscriptionControllerTest {
 
     @Test
     fun errorAndStop_finalizeExactlyOnce() = runTest(dispatcher) {
-        val harness = Harness(dispatcher) { FakeEngine("e1") }
+        val harness = Harness(dispatcher) { _, _ -> FakeEngine("e1") }
         testScheduler.advanceUntilIdle()
 
         harness.controller.startRecording()
@@ -158,7 +158,7 @@ class TranscriptionControllerTest {
         val engine1 = FakeEngine("e1")
         val engine2 = FakeEngine("e2")
         var calls = 0
-        val harness = Harness(dispatcher) {
+        val harness = Harness(dispatcher) { _, _ ->
             calls += 1
             when (calls) {
                 1 -> engine1
@@ -183,7 +183,7 @@ class TranscriptionControllerTest {
 
     @Test
     fun setLanguage_immediatelyBlocksRecording() = runTest(dispatcher) {
-        val harness = Harness(dispatcher) { FakeEngine("e") }
+        val harness = Harness(dispatcher) { _, _ -> FakeEngine("e") }
         testScheduler.advanceUntilIdle()
 
         harness.controller.setLanguage(Language.ENGLISH)
@@ -198,7 +198,7 @@ class TranscriptionControllerTest {
 
     @Test
     fun stats_accumulateSegmentMetrics() = runTest(dispatcher) {
-        val harness = Harness(dispatcher) { FakeEngine("e") }
+        val harness = Harness(dispatcher) { _, _ -> FakeEngine("e") }
         testScheduler.advanceUntilIdle()
 
         harness.controller.startRecording()
@@ -219,7 +219,7 @@ class TranscriptionControllerTest {
 
     @Test
     fun transcriptEdits_blockedWhileRecordingOrFinalizing() = runTest(dispatcher) {
-        val harness = Harness(dispatcher) { FakeEngine("e") }
+        val harness = Harness(dispatcher) { _, _ -> FakeEngine("e") }
         testScheduler.advanceUntilIdle()
 
         harness.controller.updateTranscript("edited")

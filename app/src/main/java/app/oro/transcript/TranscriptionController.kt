@@ -67,6 +67,10 @@ class TranscriptionController(private val deps: TranscriptionDeps) : ViewModel()
     private val _stats = MutableStateFlow<PipelineStats?>(null)
     val stats: StateFlow<PipelineStats?> = _stats.asStateFlow()
 
+    // Debug-only tuning knob (#6): ONNX intra-op threads for the recognizer.
+    private val _threads = MutableStateFlow(DEFAULT_THREADS)
+    val threads: StateFlow<Int> = _threads.asStateFlow()
+
     @Volatile
     private var stopRequestedAtMs: Long = 0L
 
@@ -93,6 +97,14 @@ class TranscriptionController(private val deps: TranscriptionDeps) : ViewModel()
 
     fun retry() {
         if (_state.value !is UiState.Failed) return
+        loadEngine(_language.value)
+    }
+
+    /** Debug tuning (#6): reloads the engine with a different thread count. */
+    fun setThreads(count: Int) {
+        if (_state.value != UiState.Ready) return
+        if (_threads.value == count) return
+        _threads.value = count
         loadEngine(_language.value)
     }
 
@@ -187,7 +199,7 @@ class TranscriptionController(private val deps: TranscriptionDeps) : ViewModel()
         viewModelScope.launch(deps.asrDispatcher) {
             try {
                 val loadStart = nowMs()
-                val newEngine = deps.createEngine(language)
+                val newEngine = deps.createEngine(language, _threads.value)
                 _stats.update { (it ?: PipelineStats()).copy(modelLoadMs = nowMs() - loadStart) }
                 engine?.release()
                 engine = newEngine
@@ -255,6 +267,7 @@ class TranscriptionController(private val deps: TranscriptionDeps) : ViewModel()
 
     companion object {
         const val SAMPLE_RATE = 16_000
+        const val DEFAULT_THREADS = 2
 
         // Typical speech RMS sits around 0.05–0.3; scale into a visible 0..1 range.
         private const val LEVEL_GAIN = 6f

@@ -22,7 +22,7 @@ import kotlinx.coroutines.asCoroutineDispatcher
  * release them only after in-flight work has finished.
  */
 class TranscriptionDeps(
-    val createEngine: (Language) -> SpeechToText,
+    val createEngine: (Language, Int) -> SpeechToText,
     val createSegmenter: () -> SpeechSegmenter,
     val createRecorder: (onChunk: (FloatArray) -> Unit, onError: (String) -> Unit) -> Recorder,
     val copyToClipboard: (String) -> Boolean,
@@ -37,7 +37,9 @@ class TranscriptionDeps(
                 .newSingleThreadExecutor { runnable -> Thread(runnable, "oro-asr") }
                 .asCoroutineDispatcher()
             return TranscriptionDeps(
-                createEngine = { language -> AsrEngine.create(appContext.assets, language) },
+                createEngine = { language, numThreads ->
+                    AsrEngine.create(appContext.assets, language, numThreads)
+                },
                 createSegmenter = { VadSegmenter(appContext.assets) },
                 createRecorder = { onChunk, onError ->
                     AudioRecorder(

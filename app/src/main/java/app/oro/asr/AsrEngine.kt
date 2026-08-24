@@ -31,7 +31,7 @@ class AsrEngine private constructor(private val recognizer: OfflineRecognizer) :
     companion object {
         private const val MODEL_DIR = "models/canary"
 
-        fun create(assets: AssetManager, language: Language): AsrEngine {
+        fun create(assets: AssetManager, language: Language, numThreads: Int = 2): AsrEngine {
             val config = OfflineRecognizerConfig(
                 modelConfig = OfflineModelConfig(
                     canary = OfflineCanaryModelConfig(
@@ -42,7 +42,7 @@ class AsrEngine private constructor(private val recognizer: OfflineRecognizer) :
                         usePnc = true,
                     ),
                     tokens = "$MODEL_DIR/tokens.txt",
-                    numThreads = 2,
+                    numThreads = numThreads,
                 ),
             )
             return AsrEngine(OfflineRecognizer(assetManager = assets, config = config))

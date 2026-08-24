@@ -3,6 +3,7 @@ package app.oro.ui
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -32,9 +33,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.core.content.ContextCompat
 import app.oro.BuildConfig
 import app.oro.R
+import app.oro.transcript.ClipboardHelper
 import app.oro.transcript.PipelineStats
 import app.oro.transcript.TranscriptEvent
 import app.oro.transcript.TranscriptionController
@@ -61,6 +67,7 @@ fun RecordScreen(controller: TranscriptionController) {
     val level by controller.level.collectAsState()
     val language by controller.language.collectAsState()
     val stats by controller.stats.collectAsState()
+    val threads by controller.threads.collectAsState()
 
     val colors = LocalOroColors.current
     val context = LocalContext.current
@@ -192,7 +199,17 @@ fun RecordScreen(controller: TranscriptionController) {
                 onRetry = controller::retry,
             )
             if (BuildConfig.DEBUG) {
-                DebugStats(stats)
+                DebugPanel(
+                    stats = stats,
+                    threads = threads,
+                    ready = state == UiState.Ready,
+                    onSetThreads = controller::setThreads,
+                    onCopyDiagnostics = {
+                        if (ClipboardHelper.copy(context, buildDiagnostics(stats, threads))) {
+                            toast = copiedManual
+                        }
+                    },
+                )
             }
             Spacer(Modifier.height(18.dp))
         }
@@ -206,21 +223,97 @@ fun RecordScreen(controller: TranscriptionController) {
     }
 }
 
-/** Debug builds only: raw pipeline numbers for issue #6 benchmarking. */
+/** Debug builds only: pipeline numbers, thread tuning, one-tap diagnostics copy (#6). */
 @Composable
-private fun DebugStats(stats: PipelineStats?) {
-    if (stats == null) return
-    val parts = buildList {
-        stats.modelLoadMs?.let { add("model %.1fs".format(it / 1000.0)) }
-        stats.averageRtf?.let { add("RTF Ø %.2f (%d seg)".format(it, stats.segmentCount)) }
-        stats.lastFinalizeMs?.let { add("stop→text %.1fs".format(it / 1000.0)) }
+private fun DebugPanel(
+    stats: PipelineStats?,
+    threads: Int,
+    ready: Boolean,
+    onSetThreads: (Int) -> Unit,
+    onCopyDiagnostics: () -> Unit,
+) {
+    val colors = LocalOroColors.current
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        if (stats != null) {
+            val line1 = buildList {
+                stats.modelLoadMs?.let { add("model %.1fs".format(it / 1000.0)) }
+                stats.averageRtf?.let { add("RTF Ø %.2f (%d seg)".format(it, stats.segmentCount)) }
+                stats.lastFinalizeMs?.let { add("stop→text %.1fs".format(it / 1000.0)) }
+            }
+            if (line1.isNotEmpty()) {
+                DebugText(line1.joinToString("  ·  "), colors.faint)
+            }
+            if (stats.segmentCount > 0) {
+                DebugText(
+                    "seg Ø %.1fs  ·  RTF first %.2f / min %.2f / max %.2f".format(
+                        stats.averageSegmentSec ?: 0.0,
+                        stats.firstRtf ?: 0.0,
+                        stats.minRtf ?: 0.0,
+                        stats.maxRtf ?: 0.0,
+                    ),
+                    colors.faint,
+                )
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            DebugText("thr:", colors.faint)
+            listOf(1, 2, 4, 6).forEach { count ->
+                DebugText(
+                    text = "$count",
+                    color = if (count == threads) colors.goldTx else colors.faint,
+                    modifier = Modifier.clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        enabled = ready,
+                    ) { onSetThreads(count) },
+                )
+            }
+            DebugText(
+                text = "· diag kopieren",
+                color = colors.goldTx,
+                modifier = Modifier.clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onCopyDiagnostics,
+                ),
+            )
+        }
     }
-    if (parts.isEmpty()) return
+}
+
+@Composable
+private fun DebugText(text: String, color: androidx.compose.ui.graphics.Color, modifier: Modifier = Modifier) {
     Text(
-        text = parts.joinToString("  ·  "),
+        text = text,
         fontFamily = OroFonts.mono,
         fontSize = 9.sp,
-        color = LocalOroColors.current.faint,
-        modifier = Modifier.padding(top = 6.dp),
+        color = color,
+        modifier = modifier.padding(top = 4.dp),
     )
+}
+
+private fun buildDiagnostics(stats: PipelineStats?, threads: Int): String {
+    val soc = if (Build.VERSION.SDK_INT >= 31) {
+        "${Build.SOC_MANUFACTURER} ${Build.SOC_MODEL}"
+    } else {
+        "unknown"
+    }
+    fun ms(value: Long?) = value?.let { "%.1fs".format(it / 1000.0) } ?: "–"
+    fun rtf(value: Double?) = value?.let { "%.2f".format(it) } ?: "–"
+    return buildString {
+        appendLine(
+            "ORO diag · ${Build.MANUFACTURER} ${Build.MODEL} · SDK ${Build.VERSION.SDK_INT} · " +
+                "SoC $soc · ${Runtime.getRuntime().availableProcessors()} cores",
+        )
+        appendLine("threads=$threads · model load=${ms(stats?.modelLoadMs)}")
+        appendLine(
+            "segments n=${stats?.segmentCount ?: 0} · " +
+                "audio Ø ${stats?.averageSegmentSec?.let { "%.1fs".format(it) } ?: "–"}",
+        )
+        appendLine(
+            "RTF Ø ${rtf(stats?.averageRtf)} · first ${rtf(stats?.firstRtf)} · " +
+                "min ${rtf(stats?.minRtf)} · max ${rtf(stats?.maxRtf)}",
+        )
+        append("stop→text ${ms(stats?.lastFinalizeMs)}")
+    }
 }
