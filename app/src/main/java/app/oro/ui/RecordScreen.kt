@@ -40,6 +40,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.core.content.ContextCompat
 import app.oro.BuildConfig
 import app.oro.R
+import app.oro.audio.WavReader
 import app.oro.transcript.ClipboardHelper
 import app.oro.transcript.PipelineStats
 import app.oro.transcript.TranscriptEvent
@@ -57,7 +58,11 @@ import app.oro.ui.components.rememberRecordingMotion
 import app.oro.ui.theme.LocalOroColors
 import app.oro.ui.theme.OroFonts
 import app.oro.ui.theme.rememberReducedMotion
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** The one screen, per docs/design_handoff_oro_screen. */
 @Composable
@@ -81,11 +86,17 @@ fun RecordScreen(controller: TranscriptionController) {
     val copiedAuto = stringResource(R.string.copied_auto)
     val copiedManual = stringResource(R.string.copied_manual)
     val permissionRationale = stringResource(R.string.permission_rationale)
+    // Android 13+ shows its own system-level "copied" overlay for every
+    // clipboard write; showing our pill too would double the confirmation
+    // (field finding, test 1). Only pre-13 devices need our pill.
+    val systemShowsCopyConfirmation = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
     LaunchedEffect(controller) {
         controller.events.collect { event ->
             when (event) {
                 is TranscriptEvent.CopiedToClipboard ->
-                    toast = if (event.automatic) copiedAuto else copiedManual
+                    if (!systemShowsCopyConfirmation) {
+                        toast = if (event.automatic) copiedAuto else copiedManual
+                    }
             }
         }
     }
@@ -121,6 +132,27 @@ fun RecordScreen(controller: TranscriptionController) {
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
         if (granted) controller.startRecording() else toast = permissionRationale
+    }
+
+    // Debug benchmark (#6): run a WAV through the exact live pipeline.
+    val scope = rememberCoroutineScope()
+    val wavLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) {
+            scope.launch(Dispatchers.IO) {
+                val samples = runCatching {
+                    context.contentResolver.openInputStream(uri)?.use(WavReader::readAs16kMono)
+                }.getOrNull()
+                withContext(Dispatchers.Main) {
+                    if (samples != null) {
+                        controller.transcribeBenchmark(samples)
+                    } else {
+                        toast = "WAV nicht lesbar (16-bit PCM nötig)"
+                    }
+                }
+            }
+        }
     }
 
     fun onMicTap() {
@@ -205,9 +237,13 @@ fun RecordScreen(controller: TranscriptionController) {
                     ready = state == UiState.Ready,
                     onSetThreads = controller::setThreads,
                     onCopyDiagnostics = {
-                        if (ClipboardHelper.copy(context, buildDiagnostics(stats, threads))) {
+                        val copied = ClipboardHelper.copy(context, buildDiagnostics(stats, threads))
+                        if (copied && !systemShowsCopyConfirmation) {
                             toast = copiedManual
                         }
+                    },
+                    onWavTest = {
+                        wavLauncher.launch(arrayOf("audio/x-wav", "audio/wav", "audio/*"))
                     },
                 )
             }
@@ -231,6 +267,7 @@ private fun DebugPanel(
     ready: Boolean,
     onSetThreads: (Int) -> Unit,
     onCopyDiagnostics: () -> Unit,
+    onWavTest: () -> Unit,
 ) {
     val colors = LocalOroColors.current
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -275,6 +312,16 @@ private fun DebugPanel(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
                     onClick = onCopyDiagnostics,
+                ),
+            )
+            DebugText(
+                text = "· wav test",
+                color = colors.goldTx,
+                modifier = Modifier.clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    enabled = ready,
+                    onClick = onWavTest,
                 ),
             )
         }

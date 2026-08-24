@@ -197,6 +197,41 @@ class TranscriptionControllerTest {
     }
 
     @Test
+    fun segmentText_getsPunctuationSpacingNormalized() = runTest(dispatcher) {
+        val punctEngine = object : SpeechToText {
+            override fun transcribe(samples: FloatArray, sampleRate: Int): String =
+                "Hallo , Welt . Geht es ?"
+
+            override fun release() = Unit
+        }
+        val harness = Harness(dispatcher) { _, _ -> punctEngine }
+        testScheduler.advanceUntilIdle()
+
+        harness.controller.startRecording()
+        harness.segmenter.nextSegments = listOf(floatArrayOf(1f))
+        harness.onChunk?.invoke(FloatArray(512))
+        harness.controller.stopRecording()
+        testScheduler.advanceUntilIdle()
+
+        assertEquals("Hallo, Welt. Geht es?", harness.controller.transcript.value)
+    }
+
+    @Test
+    fun benchmark_runsThroughPipeline_andEndsReady() = runTest(dispatcher) {
+        val harness = Harness(dispatcher) { _, _ -> FakeEngine("e") }
+        testScheduler.advanceUntilIdle()
+
+        harness.segmenter.flushSegments = listOf(floatArrayOf(9f))
+        harness.controller.transcribeBenchmark(FloatArray(1024))
+        assertEquals(UiState.Finalizing, harness.controller.state.value)
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(UiState.Ready, harness.controller.state.value)
+        assertEquals("9", harness.controller.transcript.value)
+        assertEquals(listOf("9"), harness.copies)
+    }
+
+    @Test
     fun stats_accumulateSegmentMetrics() = runTest(dispatcher) {
         val harness = Harness(dispatcher) { _, _ -> FakeEngine("e") }
         testScheduler.advanceUntilIdle()

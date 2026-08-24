@@ -20,9 +20,11 @@ class VadSegmenter(assets: AssetManager) : SpeechSegmenter {
             sileroVadModelConfig = SileroVadModelConfig(
                 model = "models/silero_vad.onnx",
                 threshold = 0.5f,
-                // Long enough that a dictation pause doesn't chop mid-sentence,
-                // short enough for timely progressive results.
-                minSilenceDuration = 0.6f,
+                // Tuned down from 0.6s after field test 1 (2026-08-24): with a
+                // continuous speaker, segments averaged 14.9s and mostly hit
+                // the 18s force-split — which can cut mid-word. A shorter
+                // silence threshold lets natural pauses close segments first.
+                minSilenceDuration = 0.45f,
                 minSpeechDuration = 0.25f,
                 windowSize = WINDOW_SIZE,
                 // Keep each decode window well inside Canary's comfort zone.

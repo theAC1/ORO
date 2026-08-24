@@ -17,3 +17,6 @@ app/src/main/assets/models/
 # Signing
 *.jks
 *.keystore
+
+# Local field tests (may contain personal/company dictation content)
+tests/

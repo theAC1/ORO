@@ -115,22 +115,7 @@ class TranscriptionController(private val deps: TranscriptionDeps) : ViewModel()
         if (!_state.compareAndSet(UiState.Ready, UiState.Recording)) return
         segmenter.reset()
 
-        val channel = Channel<FloatArray>(Channel.UNLIMITED)
-        segmentChannel = channel
-        consumerJob = viewModelScope.launch(deps.asrDispatcher) {
-            for (segment in channel) {
-                val decodeStart = nowMs()
-                val text = engine?.transcribe(segment, SAMPLE_RATE).orEmpty()
-                val decodeMs = nowMs() - decodeStart
-                val audioMs = segment.size.toLong() * 1000 / SAMPLE_RATE
-                _stats.update { (it ?: PipelineStats()).addSegment(audioMs, decodeMs) }
-                if (text.isNotBlank()) {
-                    _transcript.update { current ->
-                        if (current.isBlank()) text else "$current $text"
-                    }
-                }
-            }
-        }
+        val channel = startConsumer()
 
         recorder = deps.createRecorder(::handleChunk) { message ->
             // Recorder thread: same atomic gate as stopRecording, so the two
@@ -147,6 +132,32 @@ class TranscriptionController(private val deps: TranscriptionDeps) : ViewModel()
     fun stopRecording() {
         if (!beginFinalize()) return
         viewModelScope.launch(deps.ioDispatcher) { finishRecording(UiState.Ready) }
+    }
+
+    /**
+     * Debug benchmarking (#6): runs a pre-recorded 16 kHz mono clip through
+     * the exact live pipeline (VAD → segments → recognizer), so runs are
+     * reproducible and comparable across settings.
+     */
+    fun transcribeBenchmark(samples: FloatArray) {
+        val segmenter = this.segmenter ?: return
+        if (!_state.compareAndSet(UiState.Ready, UiState.Finalizing)) return
+        _transcript.value = ""
+        // Fresh segment stats so each benchmark run reads clean.
+        _stats.update { (it ?: PipelineStats()).copy(segments = emptyList(), lastFinalizeMs = null) }
+        stopRequestedAtMs = nowMs()
+        val channel = startConsumer()
+        viewModelScope.launch(deps.ioDispatcher) {
+            segmenter.reset()
+            var index = 0
+            while (index + CHUNK_SIZE <= samples.size) {
+                segmenter.feed(samples.copyOfRange(index, index + CHUNK_SIZE))
+                    .forEach { channel.trySend(it) }
+                index += CHUNK_SIZE
+            }
+            segmenter.flush().forEach { channel.trySend(it) }
+            completeTranscription(UiState.Ready)
+        }
     }
 
     fun updateTranscript(text: String) {
@@ -224,6 +235,28 @@ class TranscriptionController(private val deps: TranscriptionDeps) : ViewModel()
         segments.forEach { channel.trySend(it) }
     }
 
+    /** Ordered single-thread consumer: segments in, transcript text out. */
+    private fun startConsumer(): Channel<FloatArray> {
+        val channel = Channel<FloatArray>(Channel.UNLIMITED)
+        segmentChannel = channel
+        consumerJob = viewModelScope.launch(deps.asrDispatcher) {
+            for (segment in channel) {
+                val decodeStart = nowMs()
+                val text = engine?.transcribe(segment, SAMPLE_RATE).orEmpty()
+                val decodeMs = nowMs() - decodeStart
+                val audioMs = segment.size.toLong() * 1000 / SAMPLE_RATE
+                _stats.update { (it ?: PipelineStats()).addSegment(audioMs, decodeMs) }
+                val clean = normalizePunctuation(text.trim())
+                if (clean.isNotBlank()) {
+                    _transcript.update { current ->
+                        if (current.isBlank()) clean else "$current $clean"
+                    }
+                }
+            }
+        }
+        return channel
+    }
+
     /**
      * Sole finalization path; entered only through [beginFinalize], so it can
      * never run twice for one recording. The recorder is joined before the
@@ -236,7 +269,12 @@ class TranscriptionController(private val deps: TranscriptionDeps) : ViewModel()
 
         val channel = segmentChannel
         segmenter?.flush().orEmpty().forEach { channel?.trySend(it) }
-        channel?.close()
+        completeTranscription(endState)
+    }
+
+    /** Shared tail of live recording and benchmark: drain, copy, finish. */
+    private suspend fun completeTranscription(endState: UiState) {
+        segmentChannel?.close()
         consumerJob?.join()
         segmentChannel = null
         consumerJob = null
@@ -253,6 +291,10 @@ class TranscriptionController(private val deps: TranscriptionDeps) : ViewModel()
         _state.value = endState
     }
 
+    /** Canary emits tokenizer spacing before punctuation ("Wort ,") — strip it. */
+    private fun normalizePunctuation(text: String): String =
+        text.replace(PUNCTUATION_SPACING, "$1")
+
     private fun nowMs(): Long = System.nanoTime() / 1_000_000
 
     private fun normalizedRms(chunk: FloatArray): Float {
@@ -268,9 +310,12 @@ class TranscriptionController(private val deps: TranscriptionDeps) : ViewModel()
     companion object {
         const val SAMPLE_RATE = 16_000
         const val DEFAULT_THREADS = 2
+        const val CHUNK_SIZE = 512
 
         // Typical speech RMS sits around 0.05–0.3; scale into a visible 0..1 range.
         private const val LEVEL_GAIN = 6f
+
+        private val PUNCTUATION_SPACING = Regex("\\s+([.,!?;:])")
 
         fun factory(context: Context): ViewModelProvider.Factory = viewModelFactory {
             initializer { TranscriptionController(TranscriptionDeps.production(context)) }
