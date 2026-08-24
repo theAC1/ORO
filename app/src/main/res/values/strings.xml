@@ -32,4 +32,21 @@
 
     <string name="permission_rationale">ORO needs microphone access to transcribe your speech. Audio is processed only on this device.</string>
     <string name="share_chooser_title">Share transcript</string>
+
+    <string name="settings_title">Settings</string>
+    <string name="section_appearance">APPEARANCE</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="section_default_language">DEFAULT LANGUAGE</string>
+    <string name="section_pause">PAUSE DETECTION</string>
+    <string name="pause_fast">Fast</string>
+    <string name="pause_balanced">Balanced</string>
+    <string name="pause_patient">Patient</string>
+    <string name="setting_autocopy">Copy automatically</string>
+    <string name="setting_autocopy_caption">To the clipboard after every dictation</string>
+    <string name="setting_filler">Remove filler words</string>
+    <string name="setting_filler_caption">um, uh … (experimental)</string>
+    <string name="setting_privacy">Privacy screen</string>
+    <string name="setting_privacy_caption">Blocks screenshots &amp; app preview</string>
 </resources>

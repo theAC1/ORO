@@ -12,7 +12,13 @@ import com.k2fsa.sherpa.onnx.VadModelConfig
  * progressively. Not thread-safe, but safe to use from different threads
  * sequentially (never concurrently).
  */
-class VadSegmenter(assets: AssetManager) : SpeechSegmenter {
+class VadSegmenter(
+    assets: AssetManager,
+    // Default tuned down from 0.6s after field test 1 (2026-08-24): with a
+    // continuous speaker, segments averaged 14.9s and mostly hit the 18s
+    // force-split — which can cut mid-word. User-adjustable via settings.
+    minSilenceDuration: Float = 0.45f,
+) : SpeechSegmenter {
 
     private val vad = Vad(
         assetManager = assets,
@@ -20,11 +26,7 @@ class VadSegmenter(assets: AssetManager) : SpeechSegmenter {
             sileroVadModelConfig = SileroVadModelConfig(
                 model = "models/silero_vad.onnx",
                 threshold = 0.5f,
-                // Tuned down from 0.6s after field test 1 (2026-08-24): with a
-                // continuous speaker, segments averaged 14.9s and mostly hit
-                // the 18s force-split — which can cut mid-word. A shorter
-                // silence threshold lets natural pauses close segments first.
-                minSilenceDuration = 0.45f,
+                minSilenceDuration = minSilenceDuration,
                 minSpeechDuration = 0.25f,
                 windowSize = WINDOW_SIZE,
                 // Keep each decode window well inside Canary's comfort zone.

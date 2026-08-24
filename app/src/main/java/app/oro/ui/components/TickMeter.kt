@@ -40,16 +40,20 @@ fun TickMeter(
 
         for (i in 0 until TickMeterSpec.COUNT) {
             val heightDp = if (!active) {
-                3f
+                TickMeterSpec.MIN_TICK_DP
             } else {
                 val falloff =
                     0.35f + 0.65f * cos(min(1f, abs(i - centreIndex) / centreIndex) * (PI / 2).toFloat())
+                // Voice level dominates; shimmer is only a gentle overlay
+                // (0.65–1.0 instead of 0.3–1.0) so the meter visibly tracks
+                // what is being said (field feedback, test 1).
                 val shimmer = if (reducedMotion) {
                     1f
                 } else {
-                    0.3f + 0.7f * (0.5f + 0.5f * sin(motion.t * 5.4f + i * 0.9f)).pow(1.6f)
+                    0.65f + 0.35f * (0.5f + 0.5f * sin(motion.t * 5.4f + i * 0.9f)).pow(1.6f)
                 }
-                3f + 23f * min(1f, motion.r * shimmer * falloff * 1.5f)
+                TickMeterSpec.MIN_TICK_DP +
+                    TickMeterSpec.MAX_EXTRA_DP * min(1f, motion.r * shimmer * falloff * 1.6f)
             }
             val tickHeight = heightDp.dp.toPx()
             val x = i * (tickWidth + gap)

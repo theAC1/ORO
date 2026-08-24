@@ -14,8 +14,11 @@ import androidx.compose.ui.graphics.Color
 private const val THEME_TRANSITION_MS = 350
 
 @Composable
-fun OroTheme(content: @Composable () -> Unit) {
-    val target = if (isSystemInDarkTheme()) OroDark else OroLight
+fun OroTheme(
+    darkTheme: Boolean = isSystemInDarkTheme(),
+    content: @Composable () -> Unit,
+) {
+    val target = if (darkTheme) OroDark else OroLight
 
     // Handoff: theme switches transition surfaces/colors over 350ms.
     val animated = target.copy(

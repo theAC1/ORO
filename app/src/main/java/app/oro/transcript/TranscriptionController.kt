@@ -10,6 +10,8 @@ import app.oro.asr.Language
 import app.oro.asr.SpeechSegmenter
 import app.oro.asr.SpeechToText
 import app.oro.audio.Recorder
+import app.oro.settings.OroSettings
+import app.oro.settings.PauseSensitivity
 import kotlin.math.min
 import kotlin.math.sqrt
 import kotlinx.coroutines.CancellationException
@@ -58,7 +60,7 @@ class TranscriptionController(private val deps: TranscriptionDeps) : ViewModel()
     private val _level = MutableStateFlow(0f)
     val level: StateFlow<Float> = _level.asStateFlow()
 
-    private val _language = MutableStateFlow(Language.GERMAN)
+    private val _language = MutableStateFlow(deps.initialLanguage)
     val language: StateFlow<Language> = _language.asStateFlow()
 
     private val _events = MutableSharedFlow<TranscriptEvent>(extraBufferCapacity = 4)
@@ -84,8 +86,19 @@ class TranscriptionController(private val deps: TranscriptionDeps) : ViewModel()
     // Outlives viewModelScope so teardown can still dispatch onto the ASR thread.
     private val releaseScope = CoroutineScope(SupervisorJob())
 
+    // Settings-driven behavior; updated by the settings collector below.
+    @Volatile
+    private var autoCopy = true
+
+    @Volatile
+    private var fillerFilterEnabled = false
+    private var pauseSensitivity = PauseSensitivity.BALANCED
+
     init {
         loadEngine(_language.value)
+        viewModelScope.launch {
+            deps.settings.collect { settings -> applySettings(settings) }
+        }
     }
 
     fun setLanguage(language: Language) {
@@ -215,7 +228,7 @@ class TranscriptionController(private val deps: TranscriptionDeps) : ViewModel()
                 engine?.release()
                 engine = newEngine
                 if (segmenter == null) {
-                    segmenter = deps.createSegmenter()
+                    segmenter = deps.createSegmenter(pauseSensitivity.minSilenceSec)
                 }
                 _state.value = UiState.Ready
             } catch (cancelled: CancellationException) {
@@ -246,7 +259,11 @@ class TranscriptionController(private val deps: TranscriptionDeps) : ViewModel()
                 val decodeMs = nowMs() - decodeStart
                 val audioMs = segment.size.toLong() * 1000 / SAMPLE_RATE
                 _stats.update { (it ?: PipelineStats()).addSegment(audioMs, decodeMs) }
-                val clean = normalizePunctuation(text.trim())
+                var clean = text.trim()
+                if (fillerFilterEnabled) {
+                    clean = stripFillers(clean, _language.value)
+                }
+                clean = normalizePunctuation(clean)
                 if (clean.isNotBlank()) {
                     _transcript.update { current ->
                         if (current.isBlank()) clean else "$current $clean"
@@ -280,7 +297,7 @@ class TranscriptionController(private val deps: TranscriptionDeps) : ViewModel()
         consumerJob = null
 
         val text = _transcript.value.trim()
-        if (text.isNotEmpty() && deps.copyToClipboard(text)) {
+        if (autoCopy && text.isNotEmpty() && deps.copyToClipboard(text)) {
             _events.tryEmit(TranscriptEvent.CopiedToClipboard(automatic = true))
         }
         if (stopRequestedAtMs != 0L) {
@@ -289,6 +306,35 @@ class TranscriptionController(private val deps: TranscriptionDeps) : ViewModel()
             _stats.update { (it ?: PipelineStats()).copy(lastFinalizeMs = finalizeMs) }
         }
         _state.value = endState
+    }
+
+    private fun applySettings(settings: OroSettings) {
+        autoCopy = settings.autoCopy
+        fillerFilterEnabled = settings.fillerFilter
+        if (pauseSensitivity != settings.pauseSensitivity) {
+            pauseSensitivity = settings.pauseSensitivity
+            // Settings UI is unreachable mid-recording, but guard anyway:
+            // never swap the segmenter under a live audio thread.
+            if (_state.value != UiState.Recording && _state.value != UiState.Finalizing) {
+                viewModelScope.launch(deps.asrDispatcher) {
+                    segmenter?.release()
+                    segmenter = deps.createSegmenter(settings.pauseSensitivity.minSilenceSec)
+                }
+            }
+        }
+    }
+
+    /** Removes standalone hesitation tokens (opt-in, language-aware). */
+    private fun stripFillers(text: String, language: Language): String {
+        val fillers = FILLERS[language] ?: return text
+        val kept = text.split(" ").filter { token ->
+            val word = token.trim { it in PUNCTUATION_CHARS }.lowercase()
+            word.isEmpty() || word !in fillers
+        }
+        return kept.joinToString(" ")
+            .replace(PUNCTUATION_RUN, "$1")
+            .replace(MULTI_SPACE, " ")
+            .trim()
     }
 
     /** Canary emits tokenizer spacing before punctuation ("Wort ,") — strip it. */
@@ -316,6 +362,18 @@ class TranscriptionController(private val deps: TranscriptionDeps) : ViewModel()
         private const val LEVEL_GAIN = 6f
 
         private val PUNCTUATION_SPACING = Regex("\\s+([.,!?;:])")
+        private val PUNCTUATION_RUN = Regex("([.,!?;:])(?:\\s*[.,!?;:])+")
+        private val MULTI_SPACE = Regex(" {2,}")
+        private const val PUNCTUATION_CHARS = ".,!?;:"
+
+        // Conservative, language-aware hesitation tokens. German "um" or
+        // Spanish "este" are real words — deliberately NOT in these sets.
+        private val FILLERS = mapOf(
+            Language.GERMAN to setOf("ähm", "äh", "mhm", "hmm", "hm"),
+            Language.ENGLISH to setOf("um", "uh", "uhm", "erm", "hmm"),
+            Language.FRENCH to setOf("euh", "heu"),
+            Language.SPANISH to setOf("eh", "em"),
+        )
 
         fun factory(context: Context): ViewModelProvider.Factory = viewModelFactory {
             initializer { TranscriptionController(TranscriptionDeps.production(context)) }

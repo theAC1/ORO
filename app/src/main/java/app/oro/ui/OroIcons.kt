@@ -109,6 +109,28 @@ object OroIcons {
         }.build()
     }
 
+    val Tune: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "OroTune", defaultWidth = 24.dp, defaultHeight = 24.dp,
+            viewportWidth = 24f, viewportHeight = 24f,
+        ).apply {
+            path(
+                stroke = SolidColor(Color.White), strokeLineWidth = STROKE,
+                strokeLineCap = StrokeCap.Round,
+            ) {
+                moveTo(4f, 6.5f)
+                lineTo(20f, 6.5f)
+                moveTo(4f, 12f)
+                lineTo(20f, 12f)
+                moveTo(4f, 17.5f)
+                lineTo(20f, 17.5f)
+                circle(cx = 9.5f, cy = 6.5f, r = 2.2f)
+                circle(cx = 15f, cy = 12f, r = 2.2f)
+                circle(cx = 8f, cy = 17.5f, r = 2.2f)
+            }
+        }.build()
+    }
+
     val Check: ImageVector by lazy {
         ImageVector.Builder(
             name = "OroCheck", defaultWidth = 16.dp, defaultHeight = 16.dp,

@@ -30,4 +30,21 @@
 
     <string name="permission_rationale">ORO braucht Zugriff auf das Mikrofon, um deine Sprache zu transkribieren. Audio wird nur auf diesem Gerät verarbeitet.</string>
     <string name="share_chooser_title">Transkript teilen</string>
+
+    <string name="settings_title">Einstellungen</string>
+    <string name="section_appearance">ERSCHEINUNG</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Hell</string>
+    <string name="theme_dark">Dunkel</string>
+    <string name="section_default_language">STANDARDSPRACHE</string>
+    <string name="section_pause">PAUSENERKENNUNG</string>
+    <string name="pause_fast">Schnell</string>
+    <string name="pause_balanced">Ausgewogen</string>
+    <string name="pause_patient">Geduldig</string>
+    <string name="setting_autocopy">Automatisch kopieren</string>
+    <string name="setting_autocopy_caption">Nach jedem Diktat in die Zwischenablage</string>
+    <string name="setting_filler">Füllwörter entfernen</string>
+    <string name="setting_filler_caption">ähm, äh … (experimentell)</string>
+    <string name="setting_privacy">Privacy-Screen</string>
+    <string name="setting_privacy_caption">Blockiert Screenshots &amp; App-Vorschau</string>
 </resources>

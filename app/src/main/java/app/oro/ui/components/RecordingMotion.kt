@@ -43,11 +43,17 @@ fun rememberRecordingMotion(level: Float, active: Boolean): State<RecordingMotio
     return state
 }
 
-/** Fixed geometry of the 29-tick level meter (2dp ticks, 5dp gaps). */
+/**
+ * Fixed geometry of the 29-tick level meter (2dp ticks, 5dp gaps).
+ * Height enlarged from the handoff's 30dp on Juan's request (2026-08-24):
+ * the meter should be more prominent and clearly voice-reactive.
+ */
 object TickMeterSpec {
     const val COUNT = 29
     val tickWidth = 2.dp
     val gap = 5.dp
     val width = tickWidth * COUNT + gap * (COUNT - 1)
-    val height = 30.dp
+    val height = 40.dp
+    const val MIN_TICK_DP = 3f
+    const val MAX_EXTRA_DP = 31f
 }

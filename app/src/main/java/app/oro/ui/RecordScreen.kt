@@ -41,6 +41,7 @@ import androidx.core.content.ContextCompat
 import app.oro.BuildConfig
 import app.oro.R
 import app.oro.audio.WavReader
+import app.oro.settings.OroSettings
 import app.oro.transcript.ClipboardHelper
 import app.oro.transcript.PipelineStats
 import app.oro.transcript.TranscriptEvent
@@ -50,6 +51,7 @@ import app.oro.ui.components.ActionRow
 import app.oro.ui.components.CopiedPill
 import app.oro.ui.components.LanguageSelector
 import app.oro.ui.components.MicButton
+import app.oro.ui.components.SettingsSheet
 import app.oro.ui.components.StatusLine
 import app.oro.ui.components.TickMeter
 import app.oro.ui.components.TopBar
@@ -66,7 +68,11 @@ import kotlinx.coroutines.withContext
 
 /** The one screen, per docs/design_handoff_oro_screen. */
 @Composable
-fun RecordScreen(controller: TranscriptionController) {
+fun RecordScreen(
+    controller: TranscriptionController,
+    settings: OroSettings,
+    onUpdateSettings: (OroSettings) -> Unit,
+) {
     val state by controller.state.collectAsState()
     val transcript by controller.transcript.collectAsState()
     val level by controller.level.collectAsState()
@@ -80,6 +86,8 @@ fun RecordScreen(controller: TranscriptionController) {
 
     val isRecording = state == UiState.Recording
     val busy = isRecording || state == UiState.Finalizing
+
+    var showSettings by remember { mutableStateOf(false) }
 
     // Copied-pill (also used for the permission rationale).
     var toast by remember { mutableStateOf<String?>(null) }
@@ -180,7 +188,10 @@ fun RecordScreen(controller: TranscriptionController) {
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Spacer(Modifier.height(12.dp))
-            TopBar()
+            TopBar(
+                settingsEnabled = !busy,
+                onSettings = { showSettings = true },
+            )
             Spacer(Modifier.height(14.dp))
             LanguageSelector(
                 selected = language,
@@ -256,6 +267,14 @@ fun RecordScreen(controller: TranscriptionController) {
                 .align(Alignment.BottomCenter)
                 .padding(bottom = 256.dp),
         )
+
+        if (showSettings) {
+            SettingsSheet(
+                settings = settings,
+                onDismiss = { showSettings = false },
+                onUpdate = onUpdateSettings,
+            )
+        }
     }
 }
 

@@ -4,7 +4,10 @@ import app.oro.asr.Language
 import app.oro.asr.SpeechSegmenter
 import app.oro.asr.SpeechToText
 import app.oro.audio.Recorder
+import app.oro.settings.OroSettings
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestDispatcher
@@ -77,6 +80,7 @@ class TranscriptionControllerTest {
 
     private class Harness(
         dispatcher: TestDispatcher,
+        settings: Flow<OroSettings> = flowOf(OroSettings()),
         val engineFactory: (Language, Int) -> SpeechToText,
     ) {
         val segmenter = FakeSegmenter()
@@ -88,7 +92,7 @@ class TranscriptionControllerTest {
         val controller = TranscriptionController(
             TranscriptionDeps(
                 createEngine = engineFactory,
-                createSegmenter = { segmenter },
+                createSegmenter = { _ -> segmenter },
                 createRecorder = { chunk, error ->
                     recordersCreated += 1
                     onChunk = chunk
@@ -101,6 +105,7 @@ class TranscriptionControllerTest {
                 },
                 asrDispatcher = dispatcher,
                 ioDispatcher = dispatcher,
+                settings = settings,
             ),
         )
     }
@@ -229,6 +234,47 @@ class TranscriptionControllerTest {
         assertEquals(UiState.Ready, harness.controller.state.value)
         assertEquals("9", harness.controller.transcript.value)
         assertEquals(listOf("9"), harness.copies)
+    }
+
+    @Test
+    fun fillerFilter_removesHesitationTokens_whenEnabled() = runTest(dispatcher) {
+        val fillerEngine = object : SpeechToText {
+            override fun transcribe(samples: FloatArray, sampleRate: Int): String =
+                "Hallo ähm , das ist äh ein Test ."
+
+            override fun release() = Unit
+        }
+        val harness = Harness(
+            dispatcher,
+            settings = flowOf(OroSettings(fillerFilter = true)),
+        ) { _, _ -> fillerEngine }
+        testScheduler.advanceUntilIdle()
+
+        harness.controller.startRecording()
+        harness.segmenter.nextSegments = listOf(floatArrayOf(1f))
+        harness.onChunk?.invoke(FloatArray(512))
+        harness.controller.stopRecording()
+        testScheduler.advanceUntilIdle()
+
+        assertEquals("Hallo, das ist ein Test.", harness.controller.transcript.value)
+    }
+
+    @Test
+    fun autoCopyOff_skipsClipboardOnStop() = runTest(dispatcher) {
+        val harness = Harness(
+            dispatcher,
+            settings = flowOf(OroSettings(autoCopy = false)),
+        ) { _, _ -> FakeEngine("e") }
+        testScheduler.advanceUntilIdle()
+
+        harness.controller.startRecording()
+        harness.segmenter.nextSegments = listOf(floatArrayOf(3f))
+        harness.onChunk?.invoke(FloatArray(512))
+        harness.controller.stopRecording()
+        testScheduler.advanceUntilIdle()
+
+        assertEquals("3", harness.controller.transcript.value)
+        assertEquals(emptyList<String>(), harness.copies)
     }
 
     @Test
