@@ -32,6 +32,13 @@ $env:JAVA_HOME="$env:LOCALAPPDATA\Android\jdk\jdk-17.0.20+8"
 SDK: `%LOCALAPPDATA%\Android\Sdk` (via `local.properties`). Standalone Gradle:
 `%LOCALAPPDATA%\Android\gradle\gradle-8.11.1\bin\gradle.bat`.
 
+Release signing on this machine: keystore + password in
+`%USERPROFILE%\.oro-signing\` (NEVER commit), wired via `oro.*` properties in
+`%USERPROFILE%\.gradle\gradle.properties`. `assembleRelease` signs
+automatically. Cert SHA-256 fingerprint is published in the README.
+
+Remote: https://github.com/theAC1/ORO (public). Releases carry the signed APK.
+
 ## Key docs
 
 - `docs/PRD.md` — product requirements
