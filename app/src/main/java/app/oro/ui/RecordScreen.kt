@@ -48,8 +48,10 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import app.oro.BuildConfig
 import app.oro.R
 import app.oro.asr.Language
+import app.oro.transcript.PipelineStats
 import app.oro.transcript.TranscriptEvent
 import app.oro.transcript.TranscriptionController
 import app.oro.transcript.UiState
@@ -61,6 +63,7 @@ fun RecordScreen(controller: TranscriptionController) {
     val transcript by controller.transcript.collectAsState()
     val level by controller.level.collectAsState()
     val language by controller.language.collectAsState()
+    val stats by controller.stats.collectAsState()
 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -151,6 +154,10 @@ fun RecordScreen(controller: TranscriptionController) {
             MicButton(state = state, onTap = ::onMicTap, onRetry = controller::retry)
 
             StatusLine(state = state)
+
+            if (BuildConfig.DEBUG) {
+                DebugStats(stats)
+            }
         }
     }
 }
@@ -248,5 +255,23 @@ private fun StatusLine(state: UiState) {
         text = text,
         style = MaterialTheme.typography.bodyMedium,
         modifier = Modifier.padding(top = 12.dp),
+    )
+}
+
+/** Debug builds only: raw pipeline numbers for issue #6 benchmarking. */
+@Composable
+private fun DebugStats(stats: PipelineStats?) {
+    if (stats == null) return
+    val parts = buildList {
+        stats.modelLoadMs?.let { add("model %.1fs".format(it / 1000.0)) }
+        stats.averageRtf?.let { add("RTF Ø %.2f (%d seg)".format(it, stats.segmentCount)) }
+        stats.lastFinalizeMs?.let { add("stop→text %.1fs".format(it / 1000.0)) }
+    }
+    if (parts.isEmpty()) return
+    Text(
+        text = parts.joinToString("  ·  "),
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.outline,
+        modifier = Modifier.padding(top = 6.dp),
     )
 }

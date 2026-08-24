@@ -71,11 +71,20 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     androidResources {
         // int8 ONNX barely compresses; uncompressed assets load much faster.
         noCompress += "onnx"
+    }
+
+    dependenciesInfo {
+        // Drop the Google-encrypted dependency block from APK/AAB: nothing in
+        // this app should be readable only by Google (also required for a
+        // clean IzzyOnDroid scan, see issue #9).
+        includeInApk = false
+        includeInBundle = false
     }
 }
 

@@ -197,6 +197,27 @@ class TranscriptionControllerTest {
     }
 
     @Test
+    fun stats_accumulateSegmentMetrics() = runTest(dispatcher) {
+        val harness = Harness(dispatcher) { FakeEngine("e") }
+        testScheduler.advanceUntilIdle()
+
+        harness.controller.startRecording()
+        // 1600 samples at 16kHz = 100ms of audio per segment.
+        val segment = FloatArray(1600) { if (it == 0) 5f else 0f }
+        harness.segmenter.nextSegments = listOf(segment, segment.copyOf())
+        harness.onChunk?.invoke(FloatArray(512))
+        harness.controller.stopRecording()
+        testScheduler.advanceUntilIdle()
+
+        val stats = harness.controller.stats.value
+        assertTrue(stats != null)
+        assertEquals(2, stats!!.segmentCount)
+        assertEquals(200, stats.totalAudioMs)
+        assertTrue("model load time recorded", stats.modelLoadMs != null)
+        assertTrue("finalize latency recorded", stats.lastFinalizeMs != null)
+    }
+
+    @Test
     fun transcriptEdits_blockedWhileRecordingOrFinalizing() = runTest(dispatcher) {
         val harness = Harness(dispatcher) { FakeEngine("e") }
         testScheduler.advanceUntilIdle()

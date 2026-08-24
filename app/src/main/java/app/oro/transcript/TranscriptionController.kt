@@ -64,6 +64,12 @@ class TranscriptionController(private val deps: TranscriptionDeps) : ViewModel()
     private val _events = MutableSharedFlow<TranscriptEvent>(extraBufferCapacity = 4)
     val events: SharedFlow<TranscriptEvent> = _events.asSharedFlow()
 
+    private val _stats = MutableStateFlow<PipelineStats?>(null)
+    val stats: StateFlow<PipelineStats?> = _stats.asStateFlow()
+
+    @Volatile
+    private var stopRequestedAtMs: Long = 0L
+
     // Released on the ASR thread only, after in-flight work (see onCleared).
     private var engine: SpeechToText? = null
     private var segmenter: SpeechSegmenter? = null
@@ -101,7 +107,11 @@ class TranscriptionController(private val deps: TranscriptionDeps) : ViewModel()
         segmentChannel = channel
         consumerJob = viewModelScope.launch(deps.asrDispatcher) {
             for (segment in channel) {
+                val decodeStart = nowMs()
                 val text = engine?.transcribe(segment, SAMPLE_RATE).orEmpty()
+                val decodeMs = nowMs() - decodeStart
+                val audioMs = segment.size.toLong() * 1000 / SAMPLE_RATE
+                _stats.update { (it ?: PipelineStats()).addSegment(audioMs, decodeMs) }
                 if (text.isNotBlank()) {
                     _transcript.update { current ->
                         if (current.isBlank()) text else "$current $text"
@@ -162,8 +172,13 @@ class TranscriptionController(private val deps: TranscriptionDeps) : ViewModel()
         }
     }
 
-    private fun beginFinalize(): Boolean =
-        _state.compareAndSet(UiState.Recording, UiState.Finalizing)
+    private fun beginFinalize(): Boolean {
+        val entered = _state.compareAndSet(UiState.Recording, UiState.Finalizing)
+        if (entered) {
+            stopRequestedAtMs = nowMs()
+        }
+        return entered
+    }
 
     private fun loadEngine(language: Language) {
         // Synchronous, so callers on the main thread immediately observe
@@ -171,7 +186,9 @@ class TranscriptionController(private val deps: TranscriptionDeps) : ViewModel()
         _state.value = UiState.LoadingModel
         viewModelScope.launch(deps.asrDispatcher) {
             try {
+                val loadStart = nowMs()
                 val newEngine = deps.createEngine(language)
+                _stats.update { (it ?: PipelineStats()).copy(modelLoadMs = nowMs() - loadStart) }
                 engine?.release()
                 engine = newEngine
                 if (segmenter == null) {
@@ -216,8 +233,15 @@ class TranscriptionController(private val deps: TranscriptionDeps) : ViewModel()
         if (text.isNotEmpty() && deps.copyToClipboard(text)) {
             _events.tryEmit(TranscriptEvent.CopiedToClipboard)
         }
+        if (stopRequestedAtMs != 0L) {
+            val finalizeMs = nowMs() - stopRequestedAtMs
+            stopRequestedAtMs = 0L
+            _stats.update { (it ?: PipelineStats()).copy(lastFinalizeMs = finalizeMs) }
+        }
         _state.value = endState
     }
+
+    private fun nowMs(): Long = System.nanoTime() / 1_000_000
 
     private fun normalizedRms(chunk: FloatArray): Float {
         if (chunk.isEmpty()) return 0f

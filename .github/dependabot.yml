@@ -1,0 +1,13 @@
+version: 2
+updates:
+  - package-ecosystem: gradle
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+# Note: the sherpa-onnx AAR in app/libs is a vendored binary Dependabot cannot
+# track. Watch https://github.com/k2-fsa/sherpa-onnx/releases manually when
+# bumping (version + SHA-256 live in scripts/fetch-deps.*).
